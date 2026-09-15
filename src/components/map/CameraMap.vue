@@ -1,80 +1,108 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
-import { Compass } from '@lucide/vue'
+import { computed } from 'vue'
+import { Compass, Layers } from '@lucide/vue'
 import MapEngine from './MapEngine.vue'
 import MapSidebar from './MapSidebar.vue'
 import CameraPreview from './CameraPreview.vue'
 import { useCameraMap } from '@/composables/useCameraMap'
 import { useCameras } from '@/composables/useCameras'
+import { useCameraStatus } from '@/composables/useCameraStatus'
+import SectionHeading from '@/components/ui/SectionHeading.vue'
 
 const { resetMapBounds, mapCameras } = useCameraMap()
-const { activeCategory, setCategory } = useCameras()
+const { mappedCount, cameras } = useCameras()
+const { statusOf, checkedCount } = useCameraStatus()
 
-const categories = ['all', 'Jalan', 'Simpang', 'Taman', 'Pasar', 'Lapangan', 'Gerbang', 'Kantor', 'Lainnya']
+const totalCount = cameras.length
+
+/**
+ * The map only ever shows cameras whose records carry coordinates. Saying so
+ * is the difference between an honest interface and one that looks broken.
+ */
+const online = computed(() => mapCameras.value.filter((c) => statusOf(c) === 'online').length)
 </script>
 
 <template>
-  <section id="map" class="relative border-t bg-[var(--bg)] border-[var(--border)]">
-    
-    <!-- Header / Mini Hero -->
-    <div class="layout-container pt-12 pb-6 sm:pt-16 sm:pb-8">
-      <div class="flex flex-col md:flex-row md:items-end justify-between gap-6">
-        <div>
-          <p class="text-[10px] sm:text-xs tracking-[0.2em] uppercase mb-2 font-medium text-[var(--primary)]">Explore Bogor</p>
-          <h2 class="text-3xl sm:text-4xl font-semibold tracking-tight text-[var(--text)]">
-            Peta Kamera
-          </h2>
-          <p class="mt-2 max-w-lg text-[14px] sm:text-[15px] leading-relaxed text-[var(--text-secondary)]">
-            Jelajahi Kota Bogor melalui jendela digital. Menampilkan {{ mapCameras.length }} kamera publik secara real-time.
-          </p>
-        </div>
-        
-      </div>
-    </div>
-
-    <!-- Mobile Horizontal Filter -->
-    <div class="md:hidden w-full overflow-x-auto pb-4 px-4 sm:px-6 custom-scrollbar flex gap-2">
-      <button
-        v-for="cat in categories"
-        :key="cat"
-        class="shrink-0 px-4 py-2 rounded-full text-xs font-semibold tracking-wide transition-all"
-        :class="activeCategory === cat ? 'bg-[#1687B8] text-white' : 'bg-[var(--surface-elevated)] text-[var(--text-secondary)] border border-[var(--border)] shadow-sm'"
-        @click="setCategory(cat as any)"
+  <section id="map" class="section-pad" :style="{ background: 'var(--bg-secondary)' }">
+    <div class="layout-container">
+      <SectionHeading
+        eyebrow="Jelajahi Bogor"
+        title="Sebaran kamera di peta"
+        :description="`${mappedCount} dari ${totalCount} kamera Kota Bogor punya koordinat di sumber data dan bisa ditampilkan di peta. Sisanya hanya muncul di daftar kamera.`"
       >
-        {{ cat === 'all' ? 'Semua' : cat }}
-      </button>
-    </div>
+        <template #aside>
+          <p
+            class="font-mono text-2xs uppercase tracking-widest"
+            :style="{ color: 'var(--text-muted)' }"
+          >
+            {{ mapCameras.length }} dari {{ mappedCount }} titik
+            <template v-if="checkedCount > 0"> · {{ online }} aktif</template>
+          </p>
+        </template>
+      </SectionHeading>
 
-    <!-- Map Layout Container -->
-    <div class="layout-container pb-12 sm:pb-24">
-      <div class="relative z-10 w-full h-[75vh] min-h-[500px] max-h-[800px] rounded-2xl sm:rounded-3xl overflow-hidden flex flex-col md:flex-row border shadow-xl bg-[var(--surface)] border-[var(--border)]">
-        
-        <!-- Desktop Sidebar -->
-        <div class="hidden md:block w-[300px] lg:w-[320px] shrink-0 h-full">
-          <MapSidebar />
-        </div>
+      <div class="mt-8">
+        <div
+          class="relative w-full h-[68vh] min-h-[440px] max-h-[760px] rounded-xl overflow-hidden flex border"
+          :style="{ background: 'var(--surface)', borderColor: 'var(--border)' }"
+        >
+          <aside
+            class="hidden md:flex flex-col w-[320px] shrink-0 border-r"
+            :style="{ borderColor: 'var(--border)' }"
+            aria-label="Daftar kamera pada peta"
+          >
+            <MapSidebar />
+          </aside>
 
-        <!-- Map Area -->
-        <div class="relative flex-1 h-full w-full bg-[var(--bg-secondary)]">
-          <MapEngine :cameras="mapCameras" />
+          <div class="relative flex-1 min-w-0" :style="{ background: 'var(--surface-inset)' }">
+            <MapEngine :cameras="mapCameras" />
 
-          <!-- Custom Map Controls (Top Right) -->
-          <div class="absolute top-4 right-4 z-[400] flex flex-col gap-2">
-            <button @click="resetMapBounds" class="w-10 h-10 border rounded-xl shadow-md flex items-center justify-center transition-colors bg-[var(--surface-elevated)] border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--primary)] hover:border-[var(--primary)]" aria-label="Reset Map">
-              <Compass class="w-5 h-5" />
-            </button>
+            <div class="absolute top-3 right-3 z-[800] flex flex-col gap-2">
+              <button
+                type="button"
+                class="map-ctl"
+                aria-label="Tampilkan seluruh kamera di peta"
+                title="Tampilkan seluruh kamera"
+                @click="resetMapBounds"
+              >
+                <Compass :size="17" />
+              </button>
+            </div>
+
+            <CameraPreview />
           </div>
-
-          <!-- Camera Previews -->
-          <CameraPreview />
         </div>
+
+        <p
+          class="mt-3 flex items-center gap-2 font-mono text-meta uppercase tracking-widest"
+          :style="{ color: 'var(--text-muted)' }"
+        >
+          <Layers :size="12" aria-hidden="true" />
+          Marker hijau menandakan feed yang terukur aktif · abu-abu berarti tidak mengirim gambar
+        </p>
       </div>
     </div>
   </section>
 </template>
 
 <style scoped>
-.custom-scrollbar::-webkit-scrollbar {
-  display: none;
+.map-ctl {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface-elevated);
+  color: var(--text-secondary);
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  transition:
+    color 180ms var(--ease-out),
+    border-color 180ms var(--ease-out);
+}
+.map-ctl:hover {
+  color: var(--primary);
+  border-color: var(--primary);
 }
 </style>

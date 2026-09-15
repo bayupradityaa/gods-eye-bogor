@@ -10,11 +10,12 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       manifest: {
-        name: 'Bogor Live CCTV',
-        short_name: 'Bogor Live',
-        description: 'Pantau kondisi Kota Bogor secara real-time',
-        theme_color: '#1479A6',
-        background_color: '#f8fafc',
+        name: 'Pantauan Bogor — CCTV publik Kota Bogor',
+        short_name: 'Pantauan Bogor',
+        description:
+          'Pantau kamera CCTV publik Kota Bogor secara langsung: 85 titik kamera, peta interaktif, dan status tiap feed.',
+        theme_color: '#0A0C10',
+        background_color: '#0A0C10',
         icons: [
           {
             src: 'cctv.svg',
@@ -29,6 +30,23 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': '/src',
+    },
+  },
+  build: {
+    rollupOptions: {
+      output: {
+        // Vite 8 bundles with Rolldown, which uses advancedChunks rather than
+        // the Rollup manualChunks object form. Grouping the mapping stack lets
+        // it download independently of the entry chunk.
+        advancedChunks: {
+          groups: [
+            { name: 'vendor-map', test: /node_modules[\\/](leaflet|supercluster)[\\/]/ },
+            // Only Lenis lives here now. GSAP was grouped alongside it purely to
+            // supply the rAF loop that useSmoothScroll provides for itself.
+            { name: 'vendor-scroll', test: /node_modules[\\/]lenis[\\/]/ },
+          ],
+        },
+      },
     },
   },
 })

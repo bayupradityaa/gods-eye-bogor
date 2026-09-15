@@ -1,117 +1,141 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { Search, MapPin } from '@lucide/vue'
+import { ref, computed, watch, nextTick } from 'vue'
+import { Search } from '@lucide/vue'
 import { useCameraMap } from '@/composables/useCameraMap'
 import { useCameras } from '@/composables/useCameras'
+import { useCameraStatus } from '@/composables/useCameraStatus'
+import { formatId, CATEGORIES } from '@/lib/utils'
 import type { Camera, FilterCategory } from '@/types/camera'
+import StatusPill from '@/components/ui/StatusPill.vue'
 
 const { mapCameras, selectedMapCamera, selectMapCamera } = useCameraMap()
-const { activeCategory, searchQuery, setCategory, setSearch, categoryCounts } = useCameras()
+const { activeCategory, searchQuery, setCategory, setSearch, clearFilters } = useCameras()
+const { statusOf } = useCameraStatus()
 
-const categories: FilterCategory[] = ['all', 'Jalan', 'Simpang', 'Taman', 'Pasar', 'Lapangan', 'Gerbang', 'Kantor', 'Lainnya']
+const listRef = ref<HTMLElement | null>(null)
 
-// Only show cameras that have valid map coordinates in the sidebar
-const visibleCameras = computed(() => {
-  return mapCameras.value.filter((cam: Camera) => {
-    if (activeCategory.value !== 'all' && cam.category !== activeCategory.value) return false
-    if (searchQuery.value) {
-      const q = searchQuery.value.toLowerCase()
-      return cam.name.toLowerCase().includes(q) || String(cam.id).includes(q)
-    }
-    return true
-  })
-})
+/**
+ * The sidebar renders the same filtered list the grid uses. The previous
+ * version re-filtered on top of the already-filtered list with different
+ * matching rules, so the two searches genuinely disagreed.
+ */
+const visible = computed(() => mapCameras.value)
+const selectedId = computed(() => selectedMapCamera.value?.id ?? null)
 
-function handleSelect(cam: Camera) {
+function onSelect(cam: Camera) {
   selectMapCamera(cam)
 }
+
+// Keep the selected camera in view when it was chosen from the map itself.
+watch(selectedId, async (id) => {
+  if (!id || !listRef.value) return
+  await nextTick()
+  listRef.value.querySelector<HTMLElement>(`[data-cam="${id}"]`)?.scrollIntoView({
+    block: 'nearest',
+    behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+  })
+})
 </script>
 
 <template>
-  <div class="map-sidebar flex flex-col h-full border-r z-10 w-full shrink-0" style="background: var(--surface); border-color: var(--border);">
-    
-    <!-- Header, Search & Filter -->
-    <div class="p-5 flex flex-col gap-3.5 border-b border-gray-100 dark:border-white/5 shrink-0">
-      <h3 class="text-[11px] font-bold tracking-widest uppercase text-[var(--text-muted)]">
-        {{ visibleCameras.length }} Kamera Tersedia
-      </h3>
-      
-      <!-- Search -->
+  <div class="flex flex-col h-full min-h-0">
+    <div class="p-4 space-y-3 border-b shrink-0" :style="{ borderColor: 'var(--border)' }">
+      <p class="eyebrow">
+        {{ visible.length }} kamera pada peta
+      </p>
+
       <div class="relative">
-        <Search class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--text-muted)]" />
-        <input 
+        <Search
+          :size="14"
+          class="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+          :style="{ color: 'var(--text-muted)' }"
+          aria-hidden="true"
+        />
+        <input
           :value="searchQuery"
-          @input="e => setSearch((e.target as HTMLInputElement).value)"
-          type="text" 
-          placeholder="Cari lokasi atau ID..."
-          aria-label="Cari lokasi atau ID kamera"
-          class="w-full rounded-xl pl-9 pr-4 py-2.5 text-sm focus:outline-none transition-colors"
-          style="background: var(--bg-secondary); border: 1px solid var(--border); color: var(--text);"
+          type="search"
+          placeholder="Cari nama atau nomor…"
+          aria-label="Cari kamera pada peta"
+          class="side-input w-full h-9 pl-8 pr-3 rounded-md text-xs"
+          @input="setSearch(($event.target as HTMLInputElement).value)"
         />
       </div>
 
-      <!-- Filter Dropdown -->
-      <div class="relative">
-        <select
-          :value="activeCategory"
-          @change="e => setCategory((e.target as HTMLSelectElement).value as FilterCategory)"
-          aria-label="Kategori Kamera"
-          class="w-full appearance-none rounded-xl pl-4 pr-10 py-2.5 text-sm focus:outline-none transition-colors cursor-pointer"
-          style="background: var(--bg-secondary); border: 1px solid var(--border); color: var(--text);"
-        >
-          <option v-for="cat in categories" :key="cat" :value="cat" style="background: var(--surface); color: var(--text);">
-            {{ cat === 'all' ? 'Semua Kategori' : cat }}
-          </option>
-        </select>
-        <div class="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-[var(--text-muted)]">
-          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
-        </div>
-      </div>
+      <select
+        :value="activeCategory"
+        aria-label="Filter kategori kamera"
+        class="side-input w-full h-9 px-3 rounded-md text-xs cursor-pointer"
+        @change="setCategory(($event.target as HTMLSelectElement).value as FilterCategory)"
+      >
+        <option v-for="cat in CATEGORIES" :key="cat.value" :value="cat.value">
+          {{ cat.value === 'all' ? 'Semua kategori' : cat.label }}
+        </option>
+      </select>
     </div>
 
-    <!-- List -->
-    <div class="flex-1 overflow-y-auto p-4 space-y-1.5 custom-scrollbar">
-      <div v-if="visibleCameras.length === 0" class="text-center py-10 px-4">
-        <p class="text-sm font-semibold" style="color: var(--text);">Tidak ada kamera ditemukan.</p>
-        <p class="text-xs mt-1" style="color: var(--text-muted);">Coba ubah kategori atau kata pencarian.</p>
-        <button @click="setSearch(''); setCategory('all')" class="mt-4 px-4 py-2 text-xs font-semibold rounded-lg bg-[var(--surface-elevated)] border border-[var(--border)] text-[var(--text)] hover:bg-[var(--border)] transition-colors">
-          Reset Filter
+    <div ref="listRef" class="flex-1 min-h-0 overflow-y-auto p-2" data-lenis-prevent>
+      <p
+        v-if="visible.length === 0"
+        class="px-3 py-10 text-center text-xs"
+        :style="{ color: 'var(--text-secondary)' }"
+      >
+        Tidak ada kamera pada peta yang cocok dengan filter ini.
+        <button
+          type="button"
+          class="block mx-auto mt-3 h-8 px-3 rounded-md border text-2xs font-semibold uppercase tracking-wider"
+          :style="{ borderColor: 'var(--border)', color: 'var(--text)' }"
+          @click="clearFilters"
+        >
+          Hapus filter
         </button>
-      </div>
+      </p>
 
       <button
-        v-for="cam in visibleCameras"
+        v-for="cam in visible"
         :key="cam.id"
-        class="w-full text-left p-3 rounded-xl transition-all duration-200 group flex items-start gap-3"
-        :class="selectedMapCamera?.id === cam.id ? 'bg-[#F1F7FA] dark:bg-[#1687B8]/10 shadow-sm border border-[#1687B8]/20' : 'hover:bg-[var(--surface-elevated)] border border-transparent'"
-        @click="handleSelect(cam)"
+        :data-cam="cam.id"
+        type="button"
+        class="w-full text-left px-3 py-2.5 rounded-md flex items-center gap-3 transition-colors"
+        :style="{
+          background: selectedId === cam.id ? 'var(--surface-muted)' : 'transparent',
+          boxShadow: selectedId === cam.id ? 'inset 2px 0 0 var(--accent)' : 'none',
+        }"
+        :aria-current="selectedId === cam.id ? 'true' : undefined"
+        @click="onSelect(cam)"
       >
-        <img src="/cctv.svg" alt="CCTV Icon" class="mt-0.5 shrink-0 w-4 h-4 transition-all" :class="selectedMapCamera?.id === cam.id ? 'opacity-100 scale-110 drop-shadow-sm' : 'opacity-50 grayscale'" />
-        <div class="min-w-0 flex-1">
-          <p class="text-[13px] font-semibold text-[var(--text)] truncate group-hover:text-[#1687B8] transition-colors" :class="selectedMapCamera?.id === cam.id ? 'text-[#1687B8]!' : ''">
+        <span class="min-w-0 flex-1">
+          <span
+            class="block text-xs font-medium truncate"
+            :style="{ color: 'var(--text)' }"
+          >
             {{ cam.name }}
-          </p>
-          <p class="text-[10px] tracking-wider uppercase text-[var(--text-muted)] mt-1 font-medium">
-            CAM {{ String(cam.id).padStart(3, '0') }}
-          </p>
-        </div>
+          </span>
+          <span
+            class="block mt-0.5 font-mono text-meta uppercase tracking-widest tabular-nums"
+            :style="{ color: 'var(--text-muted)' }"
+          >
+            {{ formatId(cam.id) }} · {{ cam.category }}
+          </span>
+        </span>
+        <StatusPill :status="statusOf(cam)" variant="dot" size="sm" />
       </button>
     </div>
   </div>
 </template>
 
 <style scoped>
-.custom-scrollbar::-webkit-scrollbar {
-  width: 4px;
+.side-input {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  color: var(--text);
+  appearance: none;
 }
-.custom-scrollbar::-webkit-scrollbar-track {
-  background: transparent;
+.side-input::-webkit-search-cancel-button {
+  display: none;
 }
-.custom-scrollbar::-webkit-scrollbar-thumb {
-  background: rgba(156, 163, 175, 0.3);
-  border-radius: 4px;
-}
-.custom-scrollbar:hover::-webkit-scrollbar-thumb {
-  background: rgba(156, 163, 175, 0.5);
+.side-input:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-dim);
 }
 </style>

@@ -8,6 +8,15 @@ export type CameraCategory =
   | 'Kantor'
   | 'Lainnya'
 
+/**
+ * Measured availability of a camera feed.
+ *
+ * This is deliberately never a stored/asserted value: it is produced at
+ * runtime from a real probe. `unknown` means "we have not measured yet" and
+ * is rendered as such — never as online or offline.
+ */
+export type CameraStatus = 'online' | 'offline' | 'connecting' | 'error' | 'unknown'
+
 export interface Camera {
   id: number
   name: string
@@ -22,9 +31,5 @@ export interface Camera {
   }
 }
 
-export interface CameraViewerState {
-  open: boolean
-  camera: Camera | null
-}
-
 export type FilterCategory = 'all' | CameraCategory
+export type FilterStatus = 'all' | 'online' | 'offline'

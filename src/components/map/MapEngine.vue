@@ -3,17 +3,18 @@ import { ref, onMounted, onUnmounted, watch } from 'vue'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import Supercluster from 'supercluster'
-import { useCameraMap } from '@/composables/useCameraMap'
+import { useCameraMap, BOGOR_CENTER, BOGOR_ZOOM } from '@/composables/useCameraMap'
 import { useTheme } from '@/composables/useTheme'
+import { useCameraStatus } from '@/composables/useCameraStatus'
+import { formatId, hasCoords } from '@/lib/utils'
 import type { Camera } from '@/types/camera'
 
-const props = defineProps<{
-  cameras: Camera[]
-}>()
+const props = defineProps<{ cameras: Camera[] }>()
 
 const mapContainer = ref<HTMLElement | null>(null)
 const { mapInstance, selectedMapCamera, selectMapCamera } = useCameraMap()
 const { theme } = useTheme()
+const { statusOf } = useCameraStatus()
 
 const TILE_URLS = {
   light: 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
@@ -21,156 +22,155 @@ const TILE_URLS = {
 }
 
 let cluster: Supercluster | null = null
-let markersLayer = L.layerGroup()
+const markersLayer = L.layerGroup()
 let tileLayer: L.TileLayer | null = null
 
-function updateClusters() {
-  if (!mapInstance.value || !cluster) return
-  
-  const bounds = mapInstance.value.getBounds()
-  const zoom = mapInstance.value.getZoom()
-  
-  const bbox: [number, number, number, number] = [
-    bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()
-  ]
-  
-  const clusters = cluster.getClusters(bbox, zoom)
-  
-  markersLayer.clearLayers()
-  
-  clusters.forEach(c => {
-    const [lng, lat] = c.geometry.coordinates
-    const isCluster = c.properties?.cluster
-    
-    if (isCluster) {
-      const count = c.properties.point_count
-      const icon = L.divIcon({
-        html: `<div class="camera-cluster"><span>${count}</span></div>`,
-        className: 'custom-cluster-icon',
-        iconSize: [36, 36]
-      })
-      
-      const marker = L.marker([lat, lng], { 
-        icon,
-        title: `Grup ${count} Kamera`,
-        alt: `Grup ${count} Kamera`
-      })
-      marker.on('click', () => {
-        const expansionZoom = cluster!.getClusterExpansionZoom(c.properties.cluster_id)
-        mapInstance.value?.setView([lat, lng], expansionZoom, { animate: true })
-      })
-      markersLayer.addLayer(marker)
-      
-    } else {
-      const cam = c.properties as Camera
-      const isSelected = selectedMapCamera.value?.id === cam.id
-      
-      // Create custom marker
-      const markerHtml = `
-        <div class="camera-marker ${isSelected ? 'is-selected' : ''}">
-          <div class="marker-core"></div>
-          <div class="marker-ring"></div>
-          <div class="marker-live-dot"></div>
-        </div>
-      `
-      
-      const icon = L.divIcon({
-        html: markerHtml,
-        className: 'custom-marker-icon',
-        iconSize: [24, 24],
-        iconAnchor: [12, 12]
-      })
-      
-      const marker = L.marker([lat, lng], { 
-        icon,
-        title: cam.name,
-        alt: cam.name
-      })
-      marker.on('click', () => {
-        selectMapCamera(cam)
-      })
-      markersLayer.addLayer(marker)
-    }
-  })
+function markerHtml(cam: Camera, isSelected: boolean) {
+  const status = statusOf(cam)
+  const isOffline = status !== 'online'
+  return `
+    <div class="pb-marker${isSelected ? ' is-selected' : ''}${isOffline ? ' is-offline' : ''}">
+      <span class="pb-marker__ring"></span>
+      <span class="pb-marker__core"></span>
+    </div>
+  `
 }
 
-function initMap() {
-  if (!mapContainer.value) return
-  
-  // Define Bogor bounds
-  const bogorBounds = L.latLngBounds(
-    [-6.75, 106.65], // Southwest
-    [-6.45, 106.95]  // Northeast
-  );
+function updateClusters() {
+  const map = mapInstance.value
+  if (!map || !cluster) return
 
-  // Initialize Map
-  const m = L.map(mapContainer.value, {
-    zoomControl: false, // We'll build custom controls
-    attributionControl: false,
-    maxBounds: bogorBounds,
-    maxBoundsViscosity: 1.0,
-    minZoom: 11
-  }).setView([-6.5971, 106.7932], 13)
-  
-  tileLayer = L.tileLayer(TILE_URLS[theme.value], {
-    maxZoom: 19
-  }).addTo(m)
-  
-  markersLayer.addTo(m)
-  mapInstance.value = m
-  
-  // Initialize Supercluster
-  cluster = new Supercluster({
-    radius: 50,
-    maxZoom: 16
-  })
-  
-  // Load data
-  loadData(props.cameras)
-  
-  // Events
-  m.on('moveend', updateClusters)
-  m.on('zoomend', updateClusters)
+  const bounds = map.getBounds()
+  const zoom = map.getZoom()
+  const bbox: [number, number, number, number] = [
+    bounds.getWest(),
+    bounds.getSouth(),
+    bounds.getEast(),
+    bounds.getNorth(),
+  ]
+
+  const clusters = cluster.getClusters(bbox, zoom)
+  markersLayer.clearLayers()
+
+  for (const feature of clusters) {
+    const [lng, lat] = feature.geometry.coordinates
+    const isCluster = feature.properties?.cluster
+
+    if (isCluster) {
+      const count = feature.properties.point_count
+      const icon = L.divIcon({
+        html: `<div class="pb-cluster"><span>${count}</span></div>`,
+        className: 'pb-icon',
+        iconSize: [40, 40],
+      })
+      const marker = L.marker([lat, lng], {
+        icon,
+        keyboard: true,
+        title: `Kelompok ${count} kamera`,
+        alt: `Kelompok ${count} kamera`,
+      })
+      marker.on('click', () => {
+        const expansionZoom = cluster!.getClusterExpansionZoom(feature.properties.cluster_id)
+        map.setView([lat, lng], expansionZoom, { animate: true })
+      })
+      markersLayer.addLayer(marker)
+      continue
+    }
+
+    const cam = feature.properties as Camera
+    const isSelected = selectedMapCamera.value?.id === cam.id
+    const status = statusOf(cam)
+    const label = `${cam.name} (${formatId(cam.id)}) — ${
+      status === 'online' ? 'aktif' : status === 'offline' ? 'tidak aktif' : 'belum diperiksa'
+    }`
+
+    const icon = L.divIcon({
+      html: markerHtml(cam, isSelected),
+      className: 'pb-icon',
+      iconSize: [26, 26],
+      iconAnchor: [13, 13],
+    })
+
+    const marker = L.marker([lat, lng], {
+      icon,
+      keyboard: true,
+      title: label,
+      alt: label,
+    })
+    marker.on('click', () => selectMapCamera(cam))
+    markersLayer.addLayer(marker)
+  }
 }
 
 function loadData(cams: Camera[]) {
   if (!cluster || !mapInstance.value) return
-  
-  const points = cams
-    .filter(c => c.latitude !== undefined && c.longitude !== undefined)
-    .map(c => ({
-      type: 'Feature' as const,
-      properties: c,
-      geometry: {
-        type: 'Point' as const,
-        coordinates: [c.longitude!, c.latitude!]
-      }
-    }))
-    
+  const points = cams.filter(hasCoords).map((c) => ({
+    type: 'Feature' as const,
+    properties: c,
+    geometry: { type: 'Point' as const, coordinates: [c.longitude, c.latitude] },
+  }))
   cluster.load(points)
   updateClusters()
 }
 
-watch(() => props.cameras, (newCams) => {
-  loadData(newCams)
-}, { deep: true })
+function initMap() {
+  if (!mapContainer.value) return
 
-watch(theme, (newTheme) => {
-  if (tileLayer) {
-    tileLayer.setUrl(TILE_URLS[newTheme])
-  }
+  const bogorBounds = L.latLngBounds([-6.78, 106.6], [-6.42, 107.0])
+
+  const map = L.map(mapContainer.value, {
+    zoomControl: false,
+    attributionControl: true,
+    maxBounds: bogorBounds,
+    maxBoundsViscosity: 0.8,
+    minZoom: 11,
+    zoomSnap: 0.5,
+  }).setView(BOGOR_CENTER, BOGOR_ZOOM)
+
+  tileLayer = L.tileLayer(TILE_URLS[theme.value], {
+    maxZoom: 19,
+    attribution: '© OpenStreetMap · © CARTO',
+  }).addTo(map)
+
+  markersLayer.addTo(map)
+  mapInstance.value = map
+
+  cluster = new Supercluster({ radius: 56, maxZoom: 16 })
+  loadData(props.cameras)
+
+  map.on('moveend', updateClusters)
+  map.on('zoomend', updateClusters)
+
+  // Leaflet needs a nudge when its container was sized after creation.
+  requestAnimationFrame(() => map.invalidateSize())
+}
+
+watch(
+  () => props.cameras,
+  (cams) => loadData(cams),
+  { deep: true },
+)
+
+watch(theme, (t) => {
+  tileLayer?.setUrl(TILE_URLS[t])
 })
 
-// Update clusters when selection changes (to update the active marker styling)
-watch(selectedMapCamera, () => {
-  updateClusters()
-})
+watch(selectedMapCamera, () => updateClusters())
 
 onMounted(() => {
   initMap()
+  window.addEventListener('resize', onResize)
 })
 
+let resizeTimer: ReturnType<typeof setTimeout> | null = null
+function onResize() {
+  if (resizeTimer) clearTimeout(resizeTimer)
+  resizeTimer = setTimeout(() => mapInstance.value?.invalidateSize(), 180)
+}
+
 onUnmounted(() => {
+  window.removeEventListener('resize', onResize)
+  if (resizeTimer) clearTimeout(resizeTimer)
   if (mapInstance.value) {
     mapInstance.value.remove()
     mapInstance.value = null
@@ -179,137 +179,155 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div ref="mapContainer" class="w-full h-full bg-[#F7F9FB] dark:bg-[#0B1120] rounded-[24px] overflow-hidden"></div>
+  <div
+    ref="mapContainer"
+    class="pantauan-map w-full h-full"
+    role="application"
+    aria-label="Peta interaktif sebaran kamera CCTV Kota Bogor"
+  />
 </template>
 
+<!--
+  Intentionally unscoped: Leaflet builds its markers and clusters outside of
+  Vue's render tree, so they cannot receive scoped attributes. Everything is
+  namespaced under `.pantauan-map` so nothing leaks into the rest of the app.
+-->
 <style>
-/* Leaflet Overrides */
-.leaflet-container {
-  font-family: 'Manrope', sans-serif;
-  background: transparent !important;
+.pantauan-map {
+  background: var(--surface-inset);
+  font-family: var(--font-sans);
 }
 
-/* Custom Marker */
-.custom-marker-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.pantauan-map .leaflet-container {
+  background: transparent;
+  font-family: var(--font-sans);
 }
 
-.camera-marker {
+.pantauan-map .leaflet-control-attribution {
+  background: color-mix(in srgb, var(--surface) 85%, transparent);
+  color: var(--text-muted);
+  font-size: 10px;
+  border-radius: var(--radius-sm) 0 0 0;
+}
+.pantauan-map .leaflet-control-attribution a {
+  color: var(--text-secondary);
+}
+
+.pantauan-map .pb-icon {
+  background: transparent;
+  border: none;
+}
+
+/* ── Camera marker ─────────────────────────── */
+.pantauan-map .pb-marker {
   position: relative;
   width: 14px;
   height: 14px;
-  border-radius: 50%;
-  background: #FFFFFF;
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.15);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 300ms cubic-bezier(0.16, 1, 0.3, 1);
-  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: transform 220ms var(--ease-out);
 }
 
-.camera-marker .marker-core {
+.pantauan-map .pb-marker__core {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--status-online);
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 2px 6px rgba(0, 0, 0, 0.45);
+  transition:
+    background-color 220ms var(--ease-out),
+    width 220ms var(--ease-out),
+    height 220ms var(--ease-out);
+}
+
+.pantauan-map .pb-marker__ring {
+  position: absolute;
+  inset: -5px;
+  border-radius: 50%;
+  border: 1.5px solid var(--status-online);
+  opacity: 0;
+  transform: scale(0.75);
+  transition:
+    opacity 220ms var(--ease-out),
+    transform 220ms var(--ease-out);
+}
+
+.pantauan-map .pb-marker:hover {
+  transform: scale(1.2);
+}
+.pantauan-map .pb-marker:hover .pb-marker__ring {
+  opacity: 0.55;
+  transform: scale(1);
+}
+
+/* Offline cameras stay legible but clearly inactive — no pulsing, no colour. */
+.pantauan-map .pb-marker.is-offline .pb-marker__core {
+  background: var(--status-offline);
   width: 8px;
   height: 8px;
-  border-radius: 50%;
-  background: #1687B8; /* Bogor Blue */
-  transition: all 300ms ease;
+  opacity: 0.75;
+}
+.pantauan-map .pb-marker.is-offline .pb-marker__ring {
+  border-color: var(--status-offline);
 }
 
-.camera-marker .marker-ring {
-  position: absolute;
-  inset: -4px;
-  border: 1px solid rgba(22, 135, 184, 0.4);
-  border-radius: 50%;
-  opacity: 0;
-  transform: scale(0.8);
-  transition: all 300ms ease;
+.pantauan-map .pb-marker.is-selected {
+  transform: scale(1.35);
 }
-
-.camera-marker:hover {
-  transform: scale(1.15);
-}
-
-.camera-marker.is-selected {
-  width: 20px;
-  height: 20px;
-  box-shadow: 0 4px 12px rgba(245, 154, 35, 0.3);
-}
-
-.camera-marker.is-selected .marker-core {
-  background: #F59A23; /* Bogor Orange */
+.pantauan-map .pb-marker.is-selected .pb-marker__core {
+  background: var(--accent);
   width: 12px;
   height: 12px;
 }
-
-.camera-marker.is-selected .marker-ring {
+.pantauan-map .pb-marker.is-selected .pb-marker__ring {
+  border-color: var(--accent);
+  border-width: 2px;
   opacity: 1;
   transform: scale(1);
-  border-color: rgba(245, 154, 35, 0.6);
-  animation: pulse-ring 2s infinite cubic-bezier(0.16, 1, 0.3, 1);
+  animation: pb-ring 2s var(--ease-in-out) infinite;
 }
 
-@keyframes pulse-ring {
-  0% { transform: scale(1); opacity: 1; }
-  100% { transform: scale(1.5); opacity: 0; }
+@keyframes pb-ring {
+  0% {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(1.7);
+    opacity: 0;
+  }
 }
 
-.marker-live-dot {
-  position: absolute;
-  top: -2px;
-  right: -2px;
-  width: 5px;
-  height: 5px;
-  background: #F28C28; /* System Green */
+/* ── Cluster ───────────────────────────────── */
+.pantauan-map .pb-cluster {
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
-  border: 1px solid #FFFFFF;
-  animation: pulse-live 2s infinite cubic-bezier(0.4, 0, 0.6, 1);
-  pointer-events: none;
+  display: grid;
+  place-items: center;
+  background: var(--surface);
+  border: 1.5px solid var(--primary);
+  color: var(--primary);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  box-shadow: var(--shadow-md);
+  transition: transform 200ms var(--ease-out);
+}
+.pantauan-map .pb-cluster:hover {
+  transform: scale(1.12);
 }
 
-.dark .marker-live-dot {
-  border-color: #0B1120;
-}
-
-@keyframes pulse-live {
-  0% { transform: scale(1); opacity: 1; }
-  50% { transform: scale(1.3); opacity: 0.7; }
-  100% { transform: scale(1); opacity: 1; }
-}
-
-/* Custom Cluster */
-.custom-cluster-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.camera-cluster {
-  width: 32px;
-  height: 32px;
-  background: #FFFFFF;
-  border: 2px solid #1687B8;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #1687B8;
-  font-weight: 700;
-  font-size: 13px;
-  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.1);
-  transition: transform 200ms ease;
-  cursor: pointer;
-}
-
-.dark .camera-cluster {
-  background: #111827;
-  border-color: #38A3D1;
-  color: #38A3D1;
-}
-
-.camera-cluster:hover {
-  transform: scale(1.1);
+@media (prefers-reduced-motion: reduce) {
+  .pantauan-map .pb-marker.is-selected .pb-marker__ring {
+    animation: none;
+  }
+  .pantauan-map .pb-marker,
+  .pantauan-map .pb-cluster {
+    transition: none;
+  }
 }
 </style>

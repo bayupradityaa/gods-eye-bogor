@@ -1,176 +1,137 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
-import gsap from 'gsap'
-import { ScrollTrigger } from 'gsap/ScrollTrigger'
+import { computed } from 'vue'
 import { Star, Clock, ArrowRight } from '@lucide/vue'
 import type { Camera } from '@/types/camera'
 import { useCameraPreferences } from '@/composables/useCameraPreferences'
+import { useCameraStatus } from '@/composables/useCameraStatus'
+import { formatId } from '@/lib/utils'
 import CameraCard from '@/components/cameras/CameraCard.vue'
+import SectionHeading from '@/components/ui/SectionHeading.vue'
+import StatusPill from '@/components/ui/StatusPill.vue'
 
-gsap.registerPlugin(ScrollTrigger)
+const { favoriteCameraList, recentCameraList, hasPreferences } = useCameraPreferences()
+const { statusOf } = useCameraStatus()
 
-const {
-  favoriteCameraList,
-  recentCameraList,
-  hasPreferences,
-} = useCameraPreferences()
+const emit = defineEmits<{ select: [cam: Camera] }>()
 
-const emit = defineEmits<{
-  select: [cam: Camera]
-}>()
-
-onMounted(() => {
-  const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  if (prefersReducedMotion) return
-
-  const ctx = gsap.context(() => {
-    // Reveal the section text and wrappers first
-    gsap.from('.monitoring-content > div:not(.camera-card-wrapper)', {
-      scrollTrigger: { trigger: '.monitoring-section', start: 'top 90%' },
-      opacity: 0,
-      y: 20,
-      duration: 0.8,
-      ease: 'power3.out',
-    })
-
-    // Batch animate camera cards identically to Hero and CameraGrid
-    ScrollTrigger.batch('.monitoring-section .camera-card', {
-      interval: 0.1,
-      batchMax: 4,
-      onEnter: (batch) => {
-        gsap.fromTo(batch, 
-          { opacity: 0, clipPath: 'inset(0% 0% 100% 0%)', scale: 1.04 }, 
-          { opacity: 1, clipPath: 'inset(0% 0% 0% 0%)', scale: 1, stagger: 0.08, duration: 0.9, ease: 'cubic-bezier(0.16, 1, 0.3, 1)', overwrite: 'auto' }
-        )
-      }
-    })
-  })
-})
+const favouriteCount = computed(() => favoriteCameraList.value.length)
 </script>
 
 <template>
-  <section id="watchlist" class="monitoring-section relative z-10 layout-container">
-    <div class="monitoring-content">
-      
-      <!-- Empty State -->
-      <template v-if="!hasPreferences">
-        <div class="empty-state-compact flex flex-col items-center justify-center text-center gap-4 rounded-3xl p-10 sm:p-16 border mx-auto max-w-3xl" style="background: var(--surface); border-color: var(--border);">
-          <div class="w-16 h-16 rounded-2xl flex items-center justify-center border mb-2" style="border-color: var(--border); background: var(--surface-muted);">
-            <Star :size="24" :stroke-width="1.5" style="color: var(--text-muted);" />
-          </div>
-          <div>
-            <h3 class="text-lg sm:text-xl font-semibold tracking-tight" style="color: var(--text);">Belum ada kamera yang disimpan</h3>
-            <p class="text-sm mt-2 max-w-sm mx-auto" style="color: var(--text-secondary);">
-              Simpan kamera yang sering Anda pantau untuk akses lebih cepat.
-            </p>
-          </div>
-          <a
-            href="#cameras"
-            class="mt-2 inline-flex items-center gap-2 px-6 py-3 rounded-full text-sm font-semibold transition-colors border hover:bg-[var(--surface-muted)]"
-            style="background: transparent; border-color: var(--border); color: var(--text);"
+  <section id="watchlist" class="layout-container">
+    <!-- Empty -->
+    <div
+      v-if="!hasPreferences"
+      class="rounded-xl border px-6 py-14 sm:py-20 text-center max-w-3xl mx-auto"
+      :style="{ background: 'var(--surface)', borderColor: 'var(--border)' }"
+    >
+      <span
+        class="inline-grid place-items-center w-12 h-12 rounded-lg border"
+        :style="{ borderColor: 'var(--border)', background: 'var(--surface-muted)' }"
+      >
+        <Star :size="20" :stroke-width="1.6" :style="{ color: 'var(--text-muted)' }" />
+      </span>
+      <h2 class="mt-5 text-h3 font-semibold tracking-tight">Belum ada kamera yang disimpan</h2>
+      <p
+        class="mt-2.5 max-w-md mx-auto text-sm leading-relaxed"
+        :style="{ color: 'var(--text-secondary)' }"
+      >
+        Tandai kamera yang paling sering Anda pantau, lalu akses kembali dalam satu klik.
+        Riwayat kamera yang pernah dibuka juga tersimpan di peramban Anda.
+      </p>
+      <a
+        href="#cameras"
+        class="mt-7 inline-flex items-center h-11 px-5 rounded-md border text-sm font-semibold"
+        :style="{ borderColor: 'var(--border)', color: 'var(--text)' }"
+      >
+        Jelajahi kamera
+      </a>
+    </div>
+
+    <!-- Populated -->
+    <template v-else>
+      <SectionHeading
+        eyebrow="Personal"
+        :title="`Pantauan saya`"
+        description="Kamera yang Anda simpan dan riwayat yang terakhir dibuka. Data ini hanya tersimpan di peramban Anda."
+      >
+        <template #aside>
+          <p
+            v-if="favouriteCount"
+            class="font-mono text-2xs uppercase tracking-widest tabular-nums"
+            :style="{ color: 'var(--text-muted)' }"
           >
-            Jelajahi Kamera
-          </a>
+            {{ favouriteCount }} favorit
+          </p>
+        </template>
+      </SectionHeading>
+
+      <div class="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-12 items-start">
+        <div v-if="favouriteCount > 0" class="min-w-0">
+          <h3 class="eyebrow flex items-center gap-2 mb-4">
+            <Star :size="12" aria-hidden="true" :style="{ color: 'var(--accent)' }" />
+            Favorit
+          </h3>
+          <div class="flex gap-4 overflow-x-auto hide-scrollbar pb-2 -mx-4 px-4 sm:mx-0 sm:px-0">
+            <div
+              v-for="(cam, i) in favoriteCameraList"
+              :key="cam.id"
+              v-reveal="Math.min(i * 60, 240)"
+              class="shrink-0 w-[280px]"
+            >
+              <CameraCard :camera="cam" @select="emit('select', cam)" />
+            </div>
+          </div>
         </div>
-      </template>
 
-      <!-- Has Content -->
-      <template v-else>
-        <div class="mb-10 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-          <div>
-            <p class="text-[10px] sm:text-xs tracking-[0.2em] uppercase mb-2 font-medium" style="color: var(--text-muted);">Personal</p>
-            <h2 class="text-3xl sm:text-4xl lg:text-4xl font-semibold tracking-tight" style="color: var(--text);">
-              Pantauan Saya
-            </h2>
-            <p class="mt-3 text-[14px] sm:text-[15px] leading-relaxed max-w-lg" style="color: var(--text-secondary);">
-              Kamera yang Anda simpan untuk akses cepat.
-            </p>
-          </div>
-          <div class="hidden sm:flex items-center pb-1">
-            <span class="text-[11px] tracking-[0.2em] uppercase font-bold" style="color: var(--text-muted);">
-              {{ String(favoriteCameraList.length).padStart(2, '0') }} Kamera
-            </span>
-          </div>
-        </div>
-
-        <div class="grid lg:grid-cols-[1fr_320px] gap-8 lg:gap-12 items-start">
-          <!-- Favorites -->
-          <div v-if="favoriteCameraList.length > 0" class="min-w-0">
-            <div class="flex items-center gap-2 mb-4">
-              <Star :size="14" :stroke-width="2" style="color: var(--accent);" />
-              <span class="text-[10px] sm:text-xs tracking-wider uppercase font-semibold" style="color: var(--text-secondary);">
-                Favorit · {{ favoriteCameraList.length }}
-              </span>
-            </div>
-            <div class="monitoring-scroll flex gap-4 overflow-x-auto pb-4 -mx-4 px-4 sm:-mx-0 sm:px-0">
-              <div
-                v-for="cam in favoriteCameraList"
-                :key="cam.id"
-                class="shrink-0 w-[280px] sm:w-[320px]"
-              >
-                <CameraCard :camera="cam" @select="emit('select', cam)" />
-              </div>
-            </div>
-          </div>
-
-          <!-- Recently Viewed -->
-          <div v-if="recentCameraList.length > 0" class="shrink-0">
-            <div class="flex items-center gap-2 mb-4">
-              <Clock :size="14" :stroke-width="2" style="color: var(--text-muted);" />
-              <span class="text-[10px] sm:text-xs tracking-wider uppercase font-semibold" style="color: var(--text-secondary);">
-                Terakhir Dilihat
-              </span>
-            </div>
-            <div class="flex flex-col gap-2">
-              <div
-                v-for="cam in recentCameraList"
-                :key="cam.id"
-                class="recent-item flex items-center gap-3 px-4 py-3 rounded-xl cursor-pointer border"
+        <div v-if="recentCameraList.length > 0" class="min-w-0">
+          <h3 class="eyebrow flex items-center gap-2 mb-4">
+            <Clock :size="12" aria-hidden="true" />
+            Terakhir dibuka
+          </h3>
+          <ul class="space-y-2 list-none m-0 p-0">
+            <li v-for="(cam, i) in recentCameraList" :key="cam.id" v-reveal="Math.min(i * 40, 200)">
+              <button
+                type="button"
+                class="recent-row w-full flex items-center gap-3 px-3.5 py-3 rounded-md border text-left"
+                :style="{ background: 'var(--surface)', borderColor: 'var(--border)' }"
                 @click="emit('select', cam)"
               >
-                <div class="w-1.5 h-1.5 rounded-full shrink-0 animate-pulse" style="background: var(--accent);"></div>
-                <div class="min-w-0 flex-1">
-                  <p class="text-[13px] font-medium truncate" style="color: var(--text);">{{ cam.name }}</p>
-                  <p class="text-[10px] tracking-wider uppercase mt-0.5 tabular-nums" style="color: var(--text-muted);">
-                    CAM {{ String(cam.id).padStart(3, '0') }} · {{ cam.category }}
-                  </p>
-                </div>
-                <ArrowRight :size="14" :stroke-width="2" class="shrink-0 text-muted opacity-50" />
-              </div>
-            </div>
-          </div>
+                <StatusPill :status="statusOf(cam)" variant="dot" size="sm" />
+                <span class="min-w-0 flex-1">
+                  <span class="block text-xs font-medium truncate" :style="{ color: 'var(--text)' }">
+                    {{ cam.name }}
+                  </span>
+                  <span
+                    class="block mt-0.5 font-mono text-meta uppercase tracking-widest"
+                    :style="{ color: 'var(--text-muted)' }"
+                  >
+                    {{ formatId(cam.id) }} · {{ cam.category }}
+                  </span>
+                </span>
+                <ArrowRight
+                  :size="14"
+                  aria-hidden="true"
+                  class="shrink-0"
+                  :style="{ color: 'var(--text-muted)' }"
+                />
+              </button>
+            </li>
+          </ul>
         </div>
-      </template>
-    </div>
+      </div>
+    </template>
   </section>
 </template>
 
 <style scoped>
-.monitoring-scroll {
-  scrollbar-width: none;
-  -ms-overflow-style: none;
+.recent-row {
+  transition:
+    border-color 180ms var(--ease-out),
+    background-color 180ms var(--ease-out);
 }
-.monitoring-scroll::-webkit-scrollbar {
-  display: none;
-}
-
-.explore-cta {
-  transition: all 200ms ease;
-}
-.explore-cta:hover {
-  background: var(--bg-secondary);
-  border-color: var(--border-hover);
-}
-
-.recent-item {
-  background: var(--surface);
-  border-color: var(--border);
-  transition: all 200ms ease;
-}
-.recent-item:hover {
+.recent-row:hover {
   border-color: var(--border-hover);
   background: var(--surface-elevated);
-  box-shadow: var(--shadow-sm);
-  transform: translateX(2px);
 }
 </style>

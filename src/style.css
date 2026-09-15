@@ -1,348 +1,385 @@
 @import "tailwindcss";
 
+/* ════════════════════════════════════════════════════════════
+   PANTAUAN BOGOR — DESIGN SYSTEM
+   Dark-first. Single accent. Status is semantic and measured.
+   ════════════════════════════════════════════════════════════ */
+
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+@custom-variant light (&:where([data-theme="light"], [data-theme="light"] *));
 
-/* ═══════════════════════════════════════════
-   THEME TOKENS — Light (Default)
-   ═══════════════════════════════════════════ */
+/* ─────────────────────────────────────────────
+   TOKENS — Dark (default)
+   ───────────────────────────────────────────── */
 :root {
-  color-scheme: light;
-
-  /* Backgrounds */
-  --bg: #F8FAFC;
-  --bg-secondary: #F1F5F9;
-
-  /* Surfaces */
-  --surface: #FFFFFF;
-  --surface-elevated: #FFFFFF;
-  --surface-muted: #F8FAFC;
-
-  /* Borders */
-  --border: #E2E8F0;
-  --border-hover: #CBD5E1;
-  --border-strong: #94A3B8;
-
-  /* Typography */
-  --text: #111827;
-  --text-secondary: #667085;
-  --text-muted: #9CA3AF;
-
-  /* Brand Colors — Bogor Blue */
-  --bogor-blue: #1479A6;
-  --bogor-blue-dim: rgba(20, 121, 166, 0.10);
-  --bogor-blue-soft: rgba(20, 121, 166, 0.15);
-  
-  /* Accent — Bogor Orange */
-  --bogor-orange: #F28C28;
-  --bogor-orange-dim: rgba(242, 140, 40, 0.10);
-  --bogor-orange-soft: rgba(242, 140, 40, 0.15);
-
-  /* Status — Live Orange (formerly green) */
-  --live-green: #F28C28;
-  --live-green-dim: rgba(242, 140, 40, 0.10);
-  --live-green-soft: rgba(242, 140, 40, 0.15);
-
-  /* Aliases for backward compatibility */
-  --primary: var(--bogor-blue);
-  --primary-dim: var(--bogor-blue-dim);
-  --primary-soft: var(--bogor-blue-soft);
-  --motion: var(--bogor-orange);
-  --motion-dim: var(--bogor-orange-dim);
-  --motion-soft: var(--bogor-orange-soft);
-  --accent: var(--bogor-orange);
-  --accent-dim: var(--bogor-orange-dim);
-  --accent-soft: var(--bogor-orange-soft);
-
-  /* Semantic */
-  --danger: #DC2626;
-  --warning: #D97706;
-
-  /* Navbar */
-  --navbar-bg: rgba(255, 255, 255, 0.80);
-  --navbar-border: #E4E7EC;
-
-  /* Footer */
-  --footer-bg: #F1F3F5;
-  --footer-border: #E4E7EC;
-
-  /* Hero */
-  --hero-gradient-from: #F1F3F5;
-  --hero-gradient-via: #F7F8FA;
-  --hero-gradient-to: #F7F8FA;
-  --hero-grid-color: rgba(0, 0, 0, 0.04);
-  --hero-scanline-color: rgba(20, 121, 166, 0.04);
-  --hero-glow-color: rgba(20, 121, 166, 0.06);
-  --hero-visual-bg-from: #F1F3F5;
-  --hero-visual-bg-to: #E8EAED;
-  --hero-visual-border: #E4E7EC;
-  --hero-visual-cell-bg: rgba(0, 0, 0, 0.02);
-  --hero-visual-cell-border: rgba(0, 0, 0, 0.04);
-  --hero-overlay-bg: rgba(255, 255, 255, 0.80);
-
-  /* Camera card */
-  --card-preview-from: #F1F3F5;
-  --card-preview-to: #E8EAED;
-  --card-icon-border: rgba(0, 0, 0, 0.06);
-  --card-icon-bg: rgba(0, 0, 0, 0.03);
-  --card-icon-color: rgba(0, 0, 0, 0.15);
-  --card-badge-bg: rgba(255, 255, 255, 0.90);
-  --card-badge-border: rgba(0, 0, 0, 0.06);
-  --card-hover-gradient: rgba(0, 0, 0, 0.08);
-
-  /* Command palette */
-  --palette-backdrop: rgba(0, 0, 0, 0.30);
-  --palette-bg: #FFFFFF;
-  --palette-border: #E4E7EC;
-  --palette-hover: rgba(20, 121, 166, 0.06);
-
-  /* Viewer */
-  --viewer-backdrop: rgba(0, 0, 0, 0.70);
-  --viewer-bg: #FFFFFF;
-  --viewer-border: #E4E7EC;
-
-  /* Filter */
-  --filter-bg: rgba(0, 0, 0, 0.03);
-  --filter-border: #E4E7EC;
-  --filter-hover-bg: rgba(242, 140, 40, 0.06);
-  --filter-active-bg: rgba(20, 121, 166, 0.08);
-  --filter-active-border: rgba(20, 121, 166, 0.25);
-
-  /* Search */
-  --search-bg: #FFFFFF;
-  --search-border: #E4E7EC;
-  --search-focus-border: rgba(20, 121, 166, 0.30);
-  --search-focus-bg: #FFFFFF;
-  --search-kbd-bg: rgba(0, 0, 0, 0.04);
-  --search-kbd-border: rgba(0, 0, 0, 0.08);
-
-  /* Map */
-  --map-bg: #F1F3F5;
-  --map-ctrl-bg: #FFFFFF;
-  --map-ctrl-border: #E4E7EC;
-  --map-ctrl-hover: #F7F8FA;
-  --map-ctrl-color: #667085;
-  --map-popup-bg: #FFFFFF;
-  --map-popup-border: #E4E7EC;
-  --map-popup-text: #111827;
-  --map-popup-muted: #667085;
-  --map-popup-tip: #FFFFFF;
-
-  /* Pulse */
-  --pulse-gradient-from: #F7F8FA;
-  --pulse-gradient-via: #F1F3F5;
-  --pulse-gradient-to: #F7F8FA;
-  --pulse-card-bg: rgba(255, 255, 255, 0.60);
-
-  /* Cursor */
-  --cursor-hover-border: rgba(0, 0, 0, 0.15);
-  --cursor-hover-bg: rgba(0, 0, 0, 0.04);
-  --cursor-hover-text: rgba(0, 0, 0, 0.50);
-
-  /* Shared */
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 16px;
-  --radius-xl: 20px;
-  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04);
-  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.06);
-  --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.08);
-  --shadow-glow: 0 0 16px rgba(20, 121, 166, 0.10);
-  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
-  --transition-fast: 150ms var(--ease-out-expo);
-  --transition-base: 250ms var(--ease-out-expo);
-  --transition-slow: 400ms var(--ease-out-expo);
-}
-
-/* ═══════════════════════════════════════════
-   THEME TOKENS — Dark
-   ═══════════════════════════════════════════ */
-[data-theme="dark"] {
   color-scheme: dark;
 
-  /* Backgrounds */
-  --bg: #0B1121;
-  --bg-secondary: #0F172A;
+  /* Surfaces — near-black charcoal ramp */
+  --bg: #0a0c10;
+  --bg-secondary: #0e1116;
+  --surface: #12161c;
+  --surface-elevated: #171c24;
+  --surface-muted: #0e1116;
+  --surface-inset: #08090c;
 
-  /* Surfaces */
-  --surface: #1E293B;
-  --surface-elevated: #334155;
-  --surface-muted: #1E293B;
-
-  /* Borders */
-  --border: rgba(255, 255, 255, 0.1);
+  /* Lines */
+  --border: rgba(255, 255, 255, 0.08);
   --border-hover: rgba(255, 255, 255, 0.15);
-  --border-strong: rgba(255, 255, 255, 0.2);
+  --border-strong: rgba(255, 255, 255, 0.24);
 
-  /* Typography */
-  --text: #F8FAFC;
-  --text-secondary: #94A3B8;
-  --text-muted: #64748B;
+  /* Text — muted still clears 4.5:1 against --bg, because the metadata layer
+     is set at 10–11px and thin grey micro-type is unreadable. */
+  --text: #f2f4f7;
+  --text-secondary: #98a2b3;
+  --text-muted: #767f8e;
 
-  /* Brand Colors — Bogor Blue (keep brand identity in dark) */
-  --bogor-blue: #1479A6;
-  --bogor-blue-dim: rgba(20, 121, 166, 0.12);
-  --bogor-blue-soft: rgba(20, 121, 166, 0.18);
-  
-  /* Accent — Bogor Orange (keep brand identity in dark) */
-  --bogor-orange: #F28C28;
-  --bogor-orange-dim: rgba(242, 140, 40, 0.12);
-  --bogor-orange-soft: rgba(242, 140, 40, 0.18);
+  /* Brand — Bogor Blue */
+  --blue-100: #d6ecf6;
+  --blue-300: #7fc0dd;
+  --blue-400: #4ca6d4;
+  --blue-500: #1687b8;
+  --blue-600: #1479a6;
+  --blue-700: #106288;
 
-  /* Status — Live Orange (formerly green) */
-  --live-green: #F28C28;
-  --live-green-dim: rgba(242, 140, 40, 0.12);
-  --live-green-soft: rgba(242, 140, 40, 0.18);
+  --primary: var(--blue-400);
+  --primary-dim: rgba(76, 166, 212, 0.12);
+  --primary-soft: rgba(76, 166, 212, 0.22);
+  /* Filled surfaces that carry white text need to be darker than the accent
+     used for text/outlines — #4CA6D4 with white is only 2.72:1. */
+  --primary-solid: var(--blue-600);
+  --primary-solid-hover: var(--blue-700);
 
-  /* Aliases for backward compatibility */
-  --primary: var(--bogor-blue);
-  --primary-dim: var(--bogor-blue-dim);
-  --primary-soft: var(--bogor-blue-soft);
-  --motion: var(--bogor-orange);
-  --motion-dim: var(--bogor-orange-dim);
-  --motion-soft: var(--bogor-orange-soft);
-  --accent: var(--bogor-orange);
-  --accent-dim: var(--bogor-orange-dim);
-  --accent-soft: var(--bogor-orange-soft);
+  /* Accent — Bogor Orange. `--accent` is the brand mark (fills, rules, dots);
+     `--accent-text` is the darker step used whenever orange carries text, so
+     small labels clear 4.5:1 on light surfaces. */
+  --accent: #f28c28;
+  --accent-text: #f28c28;
+  --accent-dim: rgba(242, 140, 40, 0.12);
+  --accent-soft: rgba(242, 140, 40, 0.22);
 
-  /* Semantic */
-  --danger: #EF4444;
-  --warning: #F59E0B;
+  /* Status — semantic, never asserted */
+  --status-online: #3dd68c;
+  --status-online-dim: rgba(61, 214, 140, 0.14);
+  --status-offline: #667085;
+  --status-offline-dim: rgba(255, 255, 255, 0.06);
+  --status-connecting: var(--blue-400);
+  --status-connecting-dim: rgba(76, 166, 212, 0.14);
+  --status-error: #e5484d;
+  --status-error-dim: rgba(229, 72, 77, 0.14);
 
-  /* Navbar */
-  --navbar-bg: rgba(7, 9, 13, 0.80);
-  --navbar-border: rgba(255, 255, 255, 0.06);
+  --danger: #e5484d;
+  --warning: #e0a106;
+  --focus: var(--blue-400);
 
-  /* Footer */
-  --footer-bg: #0A0E14;
-  --footer-border: rgba(255, 255, 255, 0.06);
+  /* Media frame — always the darkest surface, so feeds read as the hero */
+  --frame: #05070a;
+  --frame-overlay: rgba(5, 7, 10, 0.62);
 
-  /* Hero */
-  --hero-gradient-from: #0C1017;
-  --hero-gradient-via: #07090D;
-  --hero-gradient-to: #07090D;
-  --hero-grid-color: rgba(255, 255, 255, 0.03);
-  --hero-scanline-color: rgba(20, 121, 166, 0.03);
-  --hero-glow-color: rgba(20, 121, 166, 0.05);
-  --hero-visual-bg-from: #11161F;
-  --hero-visual-bg-to: #0C1017;
-  --hero-visual-border: rgba(255, 255, 255, 0.06);
-  --hero-visual-cell-bg: rgba(255, 255, 255, 0.02);
-  --hero-visual-cell-border: rgba(255, 255, 255, 0.04);
-  --hero-overlay-bg: rgba(0, 0, 0, 0.40);
+  /* Marquee / info strip */
+  --strip-bg: #0e1116;
+  --strip-text: #98a2b3;
 
-  /* Camera card */
-  --card-preview-from: #0C1017;
-  --card-preview-to: #07090D;
-  --card-icon-border: rgba(255, 255, 255, 0.04);
-  --card-icon-bg: rgba(255, 255, 255, 0.02);
-  --card-icon-color: rgba(255, 255, 255, 0.10);
-  --card-badge-bg: rgba(0, 0, 0, 0.40);
-  --card-badge-border: rgba(255, 255, 255, 0.04);
-  --card-hover-gradient: rgba(0, 0, 0, 0.30);
-
-  /* Command palette */
-  --palette-backdrop: rgba(0, 0, 0, 0.70);
-  --palette-bg: #11161F;
-  --palette-border: rgba(255, 255, 255, 0.08);
-  --palette-hover: rgba(20, 121, 166, 0.10);
-
-  /* Viewer */
-  --viewer-backdrop: rgba(0, 0, 0, 0.90);
-  --viewer-bg: #0C1017;
-  --viewer-border: rgba(255, 255, 255, 0.06);
-
-  /* Filter */
-  --filter-bg: rgba(255, 255, 255, 0.03);
-  --filter-border: rgba(255, 255, 255, 0.06);
-  --filter-hover-bg: rgba(242, 140, 40, 0.10);
-  --filter-active-bg: rgba(20, 121, 166, 0.14);
-  --filter-active-border: rgba(20, 121, 166, 0.30);
-
-  /* Search */
-  --search-bg: #11161F;
-  --search-border: rgba(255, 255, 255, 0.06);
-  --search-focus-border: rgba(20, 121, 166, 0.30);
-  --search-focus-bg: #161D27;
-  --search-kbd-bg: rgba(255, 255, 255, 0.05);
-  --search-kbd-border: rgba(255, 255, 255, 0.10);
-
-  /* Map */
-  --map-bg: #07090D;
-  --map-ctrl-bg: #11161F;
-  --map-ctrl-border: rgba(255, 255, 255, 0.08);
-  --map-ctrl-hover: #161D27;
-  --map-ctrl-color: #9AA4B2;
-  --map-popup-bg: #11161F;
-  --map-popup-border: rgba(255, 255, 255, 0.08);
-  --map-popup-text: #F5F7FA;
-  --map-popup-muted: #6B7485;
-  --map-popup-tip: #11161F;
-
-  /* Pulse */
-  --pulse-gradient-from: #07090D;
-  --pulse-gradient-via: #0C1017;
-  --pulse-gradient-to: #07090D;
-  --pulse-card-bg: rgba(17, 22, 31, 0.50);
-
-  /* Cursor */
-  --cursor-hover-border: rgba(255, 255, 255, 0.20);
-  --cursor-hover-bg: rgba(255, 255, 255, 0.05);
-  --cursor-hover-text: rgba(255, 255, 255, 0.60);
-
-  /* Shadows (darker in dark mode) */
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
-  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.4);
-  --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.5);
-  --shadow-glow: 0 0 20px rgba(20, 121, 166, 0.08);
+  /* Elevation */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 16px 48px rgba(0, 0, 0, 0.55);
 }
 
-/* ═══════════════════════════════════════════
-   TAILWIND @theme — Map CSS vars for utilities
-   ═══════════════════════════════════════════ */
+/* ─────────────────────────────────────────────
+   TOKENS — Light
+   ───────────────────────────────────────────── */
+[data-theme="light"] {
+  color-scheme: light;
+
+  --bg: #f7f8fa;
+  --bg-secondary: #f1f3f5;
+  --surface: #ffffff;
+  --surface-elevated: #ffffff;
+  --surface-muted: #f7f8fa;
+  --surface-inset: #eceff3;
+
+  --border: #e4e7ec;
+  --border-hover: #d0d5dd;
+  --border-strong: #98a2b3;
+
+  --text: #101828;
+  --text-secondary: #5a6475;
+  --text-muted: #667085;
+
+  --primary: var(--blue-600);
+  --primary-dim: rgba(20, 121, 166, 0.09);
+  --primary-soft: rgba(20, 121, 166, 0.16);
+  --primary-solid: var(--blue-600);
+  --primary-solid-hover: var(--blue-700);
+
+  --accent: #c96a0a;
+  --accent-text: #a85503;
+  --accent-dim: rgba(242, 140, 40, 0.1);
+  --accent-soft: rgba(242, 140, 40, 0.22);
+
+  --status-online: #128a52;
+  --status-online-dim: rgba(18, 138, 82, 0.1);
+  --status-offline: #98a2b3;
+  --status-offline-dim: rgba(16, 24, 40, 0.05);
+  --status-connecting: var(--blue-600);
+  --status-connecting-dim: rgba(20, 121, 166, 0.1);
+  --status-error: #c93038;
+  --status-error-dim: rgba(201, 48, 56, 0.1);
+
+  --danger: #c93038;
+  --warning: #b45309;
+  --focus: var(--blue-600);
+
+  --frame: #0d1117;
+  --frame-overlay: rgba(13, 17, 23, 0.6);
+
+  --strip-bg: #101828;
+  --strip-text: rgba(255, 255, 255, 0.72);
+
+  --shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.06);
+  --shadow-md: 0 4px 16px rgba(16, 24, 40, 0.08);
+  --shadow-lg: 0 16px 40px rgba(16, 24, 40, 0.12);
+}
+
+/* ─────────────────────────────────────────────
+   TOKENS — Theme-independent
+   ───────────────────────────────────────────── */
+:root {
+  /* Type scale — fluid, one role per step */
+  --fs-display: clamp(2.75rem, 7.4vw, 6rem);
+  --fs-h1: clamp(2rem, 4.4vw, 3.5rem);
+  --fs-h2: clamp(1.5rem, 2.8vw, 2.25rem);
+  --fs-h3: clamp(1.125rem, 1.8vw, 1.5rem);
+  --fs-lg: 1.0625rem;
+  --fs-base: 0.9375rem;
+  --fs-sm: 0.8125rem;
+  --fs-xs: 0.75rem;
+  --fs-2xs: 0.6875rem;
+  --fs-meta: 0.625rem;
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-fast: 150ms;
+  --dur-base: 250ms;
+  --dur-slow: 450ms;
+
+  /* Layout */
+  --container-max: 1440px;
+  --rail: 320px;
+
+  /* Elevation order — declared, not improvised */
+  --z-content: 10;
+  --z-sticky: 30;
+  --z-nav: 50;
+  --z-map-ui: 800;
+  --z-sheet: 900;
+  --z-overlay: 900;
+  --z-modal: 1000;
+  --z-toast: 1100;
+}
+
+/* ─────────────────────────────────────────────
+   TAILWIND THEME BRIDGE
+   Every token the utility layer may reference.
+   ───────────────────────────────────────────── */
 @theme {
   --color-bg: var(--bg);
   --color-bg-secondary: var(--bg-secondary);
   --color-surface: var(--surface);
   --color-surface-elevated: var(--surface-elevated);
   --color-surface-muted: var(--surface-muted);
+  --color-surface-inset: var(--surface-inset);
+
+  --color-border: var(--border);
+  --color-border-hover: var(--border-hover);
+  --color-border-strong: var(--border-strong);
+
   --color-text: var(--text);
   --color-text-secondary: var(--text-secondary);
   --color-text-muted: var(--text-muted);
+
   --color-primary: var(--primary);
-  --color-motion: var(--motion);
+  --color-primary-dim: var(--primary-dim);
+  --color-primary-solid: var(--primary-solid);
   --color-accent: var(--accent);
+  --color-accent-dim: var(--accent-dim);
+  --color-frame: var(--frame);
+
+  --color-online: var(--status-online);
+  --color-offline: var(--status-offline);
+  --color-connecting: var(--status-connecting);
+  --color-error: var(--status-error);
   --color-danger: var(--danger);
+  --color-warning: var(--warning);
+
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --text-display: var(--fs-display);
+  --text-h1: var(--fs-h1);
+  --text-h2: var(--fs-h2);
+  --text-h3: var(--fs-h3);
+  --text-lg: var(--fs-lg);
+  --text-base: var(--fs-base);
+  --text-sm: var(--fs-sm);
+  --text-xs: var(--fs-xs);
+  --text-2xs: var(--fs-2xs);
+  --text-meta: var(--fs-meta);
+
+  --radius-xs: 3px;
+  --radius-sm: 5px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 20px;
+  --radius-3xl: 28px;
+
+  --shadow-sm: var(--shadow-sm);
+  --shadow-md: var(--shadow-md);
+  --shadow-lg: var(--shadow-lg);
+
+  --ease-out-expo: var(--ease-out);
+
+  --animate-pulse-live: pulse-live 2.2s var(--ease-in-out) infinite;
+  --animate-shimmer: shimmer 1.6s linear infinite;
+  --animate-connecting: connecting 1.4s var(--ease-in-out) infinite;
+
+  --container-page: var(--container-max);
 }
 
-/* ═══════════════════════════════════════════
-   BASE STYLES
-   ═══════════════════════════════════════════ */
-html { scroll-behavior: smooth; }
+/* ─────────────────────────────────────────────
+   KEYFRAMES
+   ───────────────────────────────────────────── */
+@keyframes pulse-live {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.82);
+  }
+}
+
+@keyframes connecting {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.25;
+  }
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: -140% 0;
+  }
+  100% {
+    background-position: 240% 0;
+  }
+}
+
+@keyframes marquee {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+/* ─────────────────────────────────────────────
+   BASE
+   ───────────────────────────────────────────── */
+html {
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+}
+
+/* Lenis drives the scroll position itself. Leaving CSS smooth scrolling on
+   would make the browser animate every frame Lenis sets, which reads as
+   rubber-banding. The `lenis` class is added by the library on the root. */
+html.lenis {
+  scroll-behavior: auto;
+}
+
+/* Anchor targets clear the fixed navbar. Lenis applies an equivalent offset
+   itself; this covers the native path used when Lenis is skipped. */
+section[id] {
+  scroll-margin-top: 96px;
+}
 
 body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  font-family: var(--font-sans);
+  font-size: var(--fs-base);
+  line-height: 1.6;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow-x: hidden;
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
 }
 
-/* ═══════════════════════════════════════════
-   UTILITIES
-   ═══════════════════════════════════════════ */
-.tabular-nums {
-  font-variant-numeric: tabular-nums;
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.12;
+  text-wrap: balance;
+  margin: 0;
 }
 
+p {
+  margin: 0;
+}
+
+::selection {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+::placeholder {
+  color: var(--text-muted);
+}
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+:where([disabled], [aria-disabled="true"]) {
+  cursor: not-allowed;
+}
+
+/* Theme switching gets a brief, opt-in transition window instead of a
+   permanent universal transition on every element in the document. */
+[data-theme-transition],
+[data-theme-transition] *,
+[data-theme-transition] *::before,
+[data-theme-transition] *::after {
+  transition:
+    background-color var(--dur-base) var(--ease-out),
+    border-color var(--dur-base) var(--ease-out),
+    color var(--dur-base) var(--ease-out) !important;
+}
+
+/* ─────────────────────────────────────────────
+   LAYOUT PRIMITIVES
+   ───────────────────────────────────────────── */
 .layout-container {
   width: 100%;
-  max-width: 1440px;
-  margin-left: auto;
-  margin-right: auto;
+  max-width: var(--container-max);
+  margin-inline: auto;
   padding-inline: 16px;
 }
 @media (min-width: 640px) {
@@ -356,87 +393,104 @@ body {
   }
 }
 
-::selection { background: var(--primary-dim); color: var(--primary); }
-
-/* ═══════════════════════════════════════════
-   SCROLLBAR
-   ═══════════════════════════════════════════ */
-::-webkit-scrollbar { width: 6px; height: 6px; }
-::-webkit-scrollbar-track { background: var(--surface-muted); }
-::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 3px; }
-::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
-
-/* ═══════════════════════════════════════════
-   TYPOGRAPHY
-   ═══════════════════════════════════════════ */
-h1, h2, h3, h4 { font-weight: 500; letter-spacing: -0.02em; line-height: 1.1; }
-p { line-height: 1.6; }
-
-.no-scroll { overflow: hidden; }
-
-/* ═══════════════════════════════════════════
-   THEME TRANSITION
-   ═══════════════════════════════════════════ */
-*,
-*::before,
-*::after {
-  transition:
-    background-color 250ms ease,
-    color 250ms ease,
-    border-color 250ms ease,
-    box-shadow 250ms ease;
+.section-pad {
+  padding-block: clamp(4rem, 8vw, 7rem);
 }
 
-/* Exclude expensive/visual elements from transition */
+/* ─────────────────────────────────────────────
+   UTILITIES
+   ───────────────────────────────────────────── */
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+.eyebrow {
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.rule {
+  height: 1px;
+  background: var(--border);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.no-scroll {
+  overflow: hidden;
+}
+
+.hide-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.hide-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--surface-muted) 25%,
+    var(--border) 50%,
+    var(--surface-muted) 75%
+  );
+  background-size: 220% 100%;
+  animation: var(--animate-shimmer);
+}
+
+/* Media surfaces never get theme transitions — they would fight playback. */
 video,
 canvas,
 iframe,
-img,
-.maplibregl-map,
-.maplibregl-map *,
-.maplibregl-canvas,
-[data-no-theme-transition],
-[data-no-theme-transition] * {
+.leaflet-container,
+.leaflet-container * {
   transition: none !important;
 }
 
-/* ═══════════════════════════════════════════
+/* ─────────────────────────────────────────────
+   SCROLLBAR
+   ───────────────────────────────────────────── */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-hover);
+  border-radius: var(--radius-sm);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--border-strong);
+}
+
+/* ─────────────────────────────────────────────
    REDUCED MOTION
-   ═══════════════════════════════════════════ */
+   ───────────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
-}
-
-/* ═══════════════════════════════════════════
-   MOTION LANGUAGE
-   ═══════════════════════════════════════════ */
-.motion-divider-container {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  overflow: hidden;
-  opacity: 0; /* will be animated by GSAP */
-}
-
-.motion-line {
-  height: 1px;
-  background: var(--motion);
-  flex-grow: 1;
-  max-width: 0; /* will be animated */
-  transition: max-width 1s ease-out;
-}
-
-.motion-arrow {
-  color: var(--motion);
-  font-size: 14px;
-  line-height: 1;
-  margin-left: 8px;
-  opacity: 0;
-  transform: translateX(-10px);
-  transition: all 0.5s ease-out 0.5s;
 }

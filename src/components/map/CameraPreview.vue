@@ -1,96 +1,172 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { X, PlayCircle } from '@lucide/vue'
+import { computed, ref, watch } from 'vue'
+import { X } from '@lucide/vue'
 import { useCameraMap } from '@/composables/useCameraMap'
+import { useCameraStatus } from '@/composables/useCameraStatus'
+import { formatId, snapshotUrl } from '@/lib/utils'
+import StatusPill from '@/components/ui/StatusPill.vue'
 
 const { selectedMapCamera, selectMapCamera, viewCameraInModal } = useCameraMap()
+const { statusOf } = useCameraStatus()
 
-const snapshotUrl = computed(() => {
-  if (!selectedMapCamera.value) return ''
-  return selectedMapCamera.value.stream.replace('.m3u8', '.jpg')
+const open = computed(() => Boolean(selectedMapCamera.value))
+const status = computed(() => statusOf(selectedMapCamera.value))
+const available = computed(() => status.value === 'online')
+const preview = computed(() =>
+  selectedMapCamera.value && available.value ? snapshotUrl(selectedMapCamera.value) : '',
+)
+
+const imageError = ref(false)
+watch(preview, () => {
+  imageError.value = false
 })
 
-const isOpen = computed(() => !!selectedMapCamera.value)
+const panelRef = ref<HTMLElement | null>(null)
 
 function close() {
   selectMapCamera(null)
 }
 
 function openViewer() {
-  if (selectedMapCamera.value) {
-    viewCameraInModal(selectedMapCamera.value)
-  }
+  if (selectedMapCamera.value) viewCameraInModal(selectedMapCamera.value)
 }
+
+/** Escape closes the preview, matching the rest of the overlays. */
+watch(open, (isOpen) => {
+  if (!isOpen) return
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key === 'Escape') {
+      close()
+      window.removeEventListener('keydown', onKey)
+    }
+  }
+  window.addEventListener('keydown', onKey)
+})
 </script>
 
 <template>
-  <!-- Desktop Floating Panel -->
-  <div 
-    v-if="isOpen"
-    class="hidden md:flex absolute bottom-6 right-6 w-[280px] rounded-2xl shadow-2xl border flex-col overflow-hidden z-[400] transition-all duration-300 bg-[var(--surface-elevated)] border-[var(--border)]"
+  <!-- Desktop floating preview -->
+  <div
+    v-if="open"
+    ref="panelRef"
+    class="hidden md:flex absolute bottom-4 right-4 w-[280px] rounded-lg border overflow-hidden flex-col z-[800]"
+    :style="{
+      background: 'var(--surface-elevated)',
+      borderColor: 'var(--border)',
+      boxShadow: 'var(--shadow-lg)',
+    }"
+    role="region"
+    :aria-label="`Pratinjau ${selectedMapCamera?.name}`"
   >
-    <div class="relative w-full aspect-video bg-[#0C1017]">
-      <img :src="snapshotUrl" class="w-full h-full object-cover" />
-      <button @click="close" class="absolute top-2 right-2 w-7 h-7 bg-black/50 backdrop-blur-md text-white rounded-full flex items-center justify-center hover:bg-black/70 transition-colors">
-        <X class="w-4 h-4" />
+    <div class="relative aspect-video" :style="{ background: 'var(--frame)' }">
+      <img
+        v-if="preview && !imageError"
+        :src="preview"
+        :alt="`Pratinjau kamera ${selectedMapCamera?.name}`"
+        width="640"
+        height="360"
+        decoding="async"
+        class="w-full h-full object-cover"
+        @error="imageError = true"
+      />
+      <div
+        v-else
+        class="absolute inset-0 grid place-items-center px-4 text-center font-mono text-meta uppercase tracking-widest"
+        :style="{ color: 'rgba(255,255,255,0.5)' }"
+      >
+        Tidak ada gambar
+      </div>
+
+      <button
+        type="button"
+        class="absolute top-2 right-2 grid place-items-center w-7 h-7 rounded-full"
+        :style="{
+          background: 'rgba(5,7,10,0.55)',
+          color: '#fff',
+          border: '1px solid rgba(255,255,255,0.16)',
+        }"
+        aria-label="Tutup pratinjau"
+        @click="close"
+      >
+        <X :size="13" />
       </button>
-      <div class="absolute bottom-2 left-2 flex items-center gap-1.5 z-10 bg-black/60 backdrop-blur-md px-2 py-1 rounded-md">
-        <span class="w-1.5 h-1.5 rounded-full bg-[#F28C28] animate-pulse"></span>
-        <span class="text-[9px] font-bold tracking-[0.08em] text-[#F28C28] uppercase">LIVE</span>
+
+      <div class="absolute bottom-2 left-2">
+        <StatusPill :status="status" size="sm" />
       </div>
     </div>
+
     <div class="p-4">
-      <h3 class="font-bold text-sm line-clamp-1 mb-1 text-[var(--text)]">{{ selectedMapCamera?.name }}</h3>
-      <p class="text-[10px] uppercase tracking-wider font-medium mb-4 text-[var(--text-muted)]">CAM {{ String(selectedMapCamera?.id).padStart(3, '0') }}</p>
-      
-      <button @click="openViewer" class="w-full bg-[#1687B8] hover:bg-[#126f96] text-white text-xs font-bold uppercase tracking-wide py-2.5 rounded-lg transition-colors flex items-center justify-center gap-2">
-        Lihat Kamera <span class="font-serif ml-1">→</span>
+      <h3 class="text-sm font-semibold tracking-tight" :style="{ color: 'var(--text)' }">
+        {{ selectedMapCamera?.name }}
+      </h3>
+      <p
+        class="mt-1 font-mono text-meta uppercase tracking-widest"
+        :style="{ color: 'var(--text-muted)' }"
+      >
+        {{ selectedMapCamera ? formatId(selectedMapCamera.id) : '' }} ·
+        {{ selectedMapCamera?.category }}
+      </p>
+
+      <button
+        type="button"
+        class="mt-4 w-full inline-flex items-center justify-center gap-2 h-10 rounded-md text-xs font-semibold uppercase tracking-wider text-white"
+        :style="{ background: 'var(--primary-solid)' }"
+        @click="openViewer"
+      >
+        Lihat kamera
+        <span aria-hidden="true">→</span>
       </button>
     </div>
   </div>
 
-  <!-- Mobile Bottom Sheet Overlay (Dim) -->
-  <div 
-    v-if="isOpen"
-    class="md:hidden fixed inset-0 bg-black/20 z-[490] transition-opacity"
+  <!-- Mobile bottom sheet -->
+  <div
+    v-if="open"
+    class="md:hidden fixed inset-0 z-[900]"
+    :style="{ background: 'rgba(5,7,10,0.5)' }"
     @click="close"
-  ></div>
+  />
 
-  <!-- Mobile Bottom Sheet -->
-  <div 
-    class="md:hidden fixed inset-x-0 bottom-0 z-[500] transform transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]"
-    :class="isOpen ? 'translate-y-0' : 'translate-y-full'"
+  <div
+    class="md:hidden fixed inset-x-0 bottom-0 z-[900] transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]"
+    :class="open ? 'translate-y-0' : 'translate-y-full'"
+    :aria-hidden="!open"
   >
-    <div class="rounded-t-3xl shadow-[0_-8px_30px_rgba(0,0,0,0.12)] border-t flex flex-col overflow-hidden pb-safe bg-[var(--surface-elevated)] border-[var(--border)]">
-      <div class="w-full flex justify-center pt-4 pb-3" @click="close">
-        <div class="w-12 h-1.5 bg-gray-300 dark:bg-gray-700 rounded-full"></div>
-      </div>
-      
-      <div class="px-5 pb-5">
-        <div class="flex items-center justify-between mb-5">
-          <div>
-            <h3 class="font-bold text-base line-clamp-1 text-[var(--text)]">{{ selectedMapCamera?.name }}</h3>
-            <div class="flex items-center gap-2 mt-1.5">
-              <div class="flex items-center gap-1.5">
-                <span class="w-1.5 h-1.5 rounded-full bg-[#F28C28] animate-pulse"></span>
-                <span class="text-[10px] font-bold tracking-[0.08em] text-[#F28C28] uppercase">LIVE</span>
-              </div>
-              <span class="text-gray-400 text-[10px]">•</span>
-              <span class="text-[10px] uppercase tracking-wider text-gray-500 font-medium">CAM {{ String(selectedMapCamera?.id).padStart(3, '0') }}</span>
-            </div>
-          </div>
+    <div
+      class="rounded-t-2xl border-t px-5 pt-4"
+      :style="{
+        background: 'var(--surface-elevated)',
+        borderColor: 'var(--border)',
+        boxShadow: '0 -12px 32px rgba(0,0,0,0.4)',
+        paddingBottom: 'max(24px, env(safe-area-inset-bottom))',
+      }"
+    >
+      <div class="flex items-center justify-between gap-4">
+        <div class="min-w-0">
+          <h3 class="text-base font-semibold tracking-tight truncate" :style="{ color: 'var(--text)' }">
+            {{ selectedMapCamera?.name }}
+          </h3>
+          <p
+            class="mt-1 font-mono text-meta uppercase tracking-widest"
+            :style="{ color: 'var(--text-muted)' }"
+          >
+            {{ selectedMapCamera ? formatId(selectedMapCamera.id) : '' }} ·
+            {{ selectedMapCamera?.category }}
+          </p>
         </div>
-
-        <button @click="openViewer" class="w-full bg-[#1687B8] hover:bg-[#126f96] text-white text-sm font-bold uppercase tracking-wide py-3.5 rounded-xl transition-colors flex items-center justify-center gap-2">
-          Lihat Kamera <span class="font-serif ml-1">→</span>
-        </button>
+        <StatusPill :status="status" size="sm" />
       </div>
+
+      <button
+        type="button"
+        class="mt-5 w-full inline-flex items-center justify-center gap-2 h-12 rounded-lg text-sm font-semibold text-white"
+        :style="{ background: 'var(--primary-solid)' }"
+        @click="openViewer"
+      >
+        Lihat kamera
+        <span aria-hidden="true">→</span>
+      </button>
     </div>
   </div>
 </template>
-
-<style scoped>
-.pb-safe {
-  padding-bottom: max(16px, env(safe-area-inset-bottom, 16px));
-}
-</style>

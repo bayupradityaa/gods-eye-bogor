@@ -1,70 +1,136 @@
 <script setup lang="ts">
-import type { FilterCategory } from '@/types/camera'
+import { computed } from 'vue'
+import type { FilterCategory, FilterStatus } from '@/types/camera'
 import { CATEGORIES } from '@/lib/utils'
+import { useCameraStatus } from '@/composables/useCameraStatus'
 
-defineProps<{
+const props = defineProps<{
   active: FilterCategory
+  status: FilterStatus
   counts?: Record<string, number>
 }>()
 
 const emit = defineEmits<{
   change: [cat: FilterCategory]
+  changeStatus: [status: FilterStatus]
 }>()
+
+const { onlineCount, offlineCount, checkedCount } = useCameraStatus()
+
+const statusOptions = computed(() => [
+  { value: 'all' as const, label: 'Semua', count: props.counts?.all },
+  {
+    value: 'online' as const,
+    label: 'Aktif',
+    count: checkedCount.value ? onlineCount.value : undefined,
+  },
+  {
+    value: 'offline' as const,
+    label: 'Tidak aktif',
+    count: checkedCount.value ? offlineCount.value : undefined,
+  },
+])
 </script>
 
 <template>
-  <div class="filter-scroll flex flex-nowrap items-center gap-2 mb-8 overflow-x-auto pb-3 -mx-4 px-4 sm:-mx-0 sm:px-0">
-    <button
-      v-for="cat in CATEGORIES"
-      :key="cat.value"
-      class="filter-btn shrink-0 inline-flex items-center gap-2 px-4 py-2.5 rounded-full text-[13px] font-medium cursor-pointer tracking-wide"
-      :class="active === cat.value ? 'filter-active' : 'filter-inactive'"
-      @click="emit('change', cat.value as FilterCategory)"
-    >
-      <span>{{ cat.label }}</span>
-      <span
-        v-if="counts && counts[cat.value] !== undefined"
-        class="text-[10px] font-bold px-2 py-0.5 rounded-full transition-colors"
-        :class="active === cat.value ? 'active-count' : 'bg-[var(--surface-muted)] text-[var(--text-muted)] border border-[var(--border)]'"
-      >
-        {{ counts[cat.value] }}
-      </span>
-    </button>
+  <div class="flex flex-col gap-4 mb-8">
+    <!-- Category -->
+    <div>
+      <p class="eyebrow mb-3">Kategori</p>
+      <div class="flex gap-2 overflow-x-auto hide-scrollbar pb-1 -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap">
+        <button
+          v-for="cat in CATEGORIES"
+          :key="cat.value"
+          type="button"
+          class="chip shrink-0"
+          :aria-pressed="active === cat.value"
+          :class="active === cat.value ? 'chip--on' : 'chip--off'"
+          @click="emit('change', cat.value as FilterCategory)"
+        >
+          {{ cat.label }}
+          <span
+            v-if="counts && counts[cat.value] !== undefined"
+            class="font-mono text-meta tabular-nums"
+            :style="{ color: 'var(--text-muted)' }"
+          >
+            {{ counts[cat.value] }}
+          </span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Measured availability -->
+    <div>
+      <p class="eyebrow mb-3">
+        Ketersediaan
+        <span v-if="!checkedCount" class="normal-case tracking-normal">· sedang diperiksa</span>
+      </p>
+      <div class="flex gap-2 flex-wrap" role="group" aria-label="Filter ketersediaan feed">
+        <button
+          v-for="opt in statusOptions"
+          :key="opt.value"
+          type="button"
+          class="chip shrink-0"
+          :aria-pressed="status === opt.value"
+          :class="status === opt.value ? 'chip--on' : 'chip--off'"
+          :disabled="opt.value !== 'all' && !checkedCount"
+          @click="emit('changeStatus', opt.value)"
+        >
+          <span
+            v-if="opt.value !== 'all'"
+            class="w-1.5 h-1.5 rounded-full"
+            :style="{
+              background:
+                opt.value === 'online' ? 'var(--status-online)' : 'var(--status-offline)',
+            }"
+          />
+          {{ opt.label }}
+          <span
+            v-if="opt.count !== undefined"
+            class="font-mono text-meta tabular-nums"
+            :style="{ color: 'var(--text-muted)' }"
+          >
+            {{ opt.count }}
+          </span>
+        </button>
+      </div>
+    </div>
   </div>
 </template>
 
 <style scoped>
-.filter-scroll {
-  scrollbar-width: none;
-  -ms-overflow-style: none;
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 36px;
+  padding-inline: 0.875rem;
+  border-radius: 9999px;
+  border: 1px solid var(--border);
+  font-size: var(--fs-2xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition:
+    background-color 180ms var(--ease-out),
+    border-color 180ms var(--ease-out),
+    color 180ms var(--ease-out);
 }
-.filter-scroll::-webkit-scrollbar {
-  display: none;
-}
-
-.filter-btn {
-  transition: all 250ms cubic-bezier(0.16, 1, 0.3, 1);
-  border: 1px solid transparent;
-}
-
-.filter-active {
-  background: rgba(242, 140, 40, 0.08);
-  color: var(--accent);
-  border-color: rgba(242, 140, 40, 0.3);
-}
-.active-count {
-  background: rgba(242, 140, 40, 0.15);
-  color: var(--accent);
-}
-
-.filter-inactive {
+.chip--off {
   background: transparent;
   color: var(--text-secondary);
-  border-color: var(--border);
 }
-.filter-inactive:hover {
-  background: var(--motion-dim);
-  color: var(--motion);
-  border-color: var(--motion-soft);
+.chip--off:hover {
+  border-color: var(--border-hover);
+  color: var(--text);
+}
+.chip--on {
+  background: var(--accent-dim);
+  border-color: var(--accent-soft);
+  color: var(--accent-text);
+}
+.chip:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 </style>

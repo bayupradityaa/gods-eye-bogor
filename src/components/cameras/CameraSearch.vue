@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { Search, X } from '@lucide/vue'
 
-const props = defineProps<{
-  query: string
-}>()
+defineProps<{ query: string }>()
 
 const emit = defineEmits<{
   'update:query': [q: string]
@@ -21,29 +20,37 @@ function onKeydown(e: KeyboardEvent) {
 </script>
 
 <template>
-  <div class="relative mb-6 group w-full lg:max-w-3xl">
+  <div class="relative group w-full lg:max-w-2xl">
+    <label for="camera-search" class="sr-only">Cari kamera berdasarkan nama, kategori, atau nomor</label>
+    <Search
+      :size="17"
+      class="absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none"
+      :style="{ color: 'var(--text-muted)' }"
+      aria-hidden="true"
+    />
     <input
+      id="camera-search"
       ref="inputRef"
       :value="query"
-      type="text"
-      placeholder="Cari kamera atau lokasi..."
-      class="search-input w-full px-5 py-4 pl-12 pr-24 rounded-2xl text-[15px] outline-none shadow-sm"
+      type="search"
+      enterkeyhint="search"
+      placeholder="Cari nama jalan, kategori, atau nomor kamera…"
+      class="search-input w-full h-13 pl-11 pr-24 rounded-lg text-sm"
       @input="emit('update:query', ($event.target as HTMLInputElement).value)"
       @keydown="onKeydown"
     />
-    <span class="absolute left-5 top-1/2 -translate-y-1/2 text-lg transition-colors group-focus-within:text-accent" style="color: var(--text-muted);">⌕</span>
-    <div class="absolute right-4 top-1/2 -translate-y-1/2 flex items-center gap-2">
+    <div class="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-2">
       <button
         v-if="query"
-        class="text-xs w-6 h-6 rounded-full bg-surface-muted flex items-center justify-center cursor-pointer transition-colors hover:text-text hover:bg-border"
-        :style="{ color: 'var(--text-muted)' }"
+        type="button"
+        class="grid place-items-center w-6 h-6 rounded-full"
+        :style="{ background: 'var(--surface-muted)', color: 'var(--text-secondary)' }"
+        aria-label="Hapus pencarian"
         @click="emit('update:query', '')"
       >
-        ✕
+        <X :size="13" />
       </button>
-      <span class="search-kbd hidden sm:inline-flex text-[11px] font-medium px-2 py-1 rounded-md tracking-widest">
-        ⌘K
-      </span>
+      <kbd class="search-kbd hidden sm:inline-flex items-center font-mono text-meta">⌘K</kbd>
     </div>
   </div>
 </template>
@@ -53,24 +60,29 @@ function onKeydown(e: KeyboardEvent) {
   background: var(--surface);
   border: 1px solid var(--border);
   color: var(--text);
-  transition: all 300ms ease;
+  transition:
+    border-color 200ms var(--ease-out),
+    box-shadow 200ms var(--ease-out);
+  appearance: none;
 }
-.search-input::placeholder {
-  color: var(--text-muted);
-  font-weight: 400;
+.search-input::-webkit-search-cancel-button {
+  display: none;
 }
 .search-input:hover {
   border-color: var(--border-hover);
 }
 .search-input:focus {
-  border-color: var(--accent);
-  background: var(--surface-elevated);
-  box-shadow: 0 0 0 4px var(--accent-dim);
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-dim);
 }
 
 .search-kbd {
+  height: 22px;
+  padding-inline: 0.4rem;
+  border-radius: var(--radius-sm);
   background: var(--surface-muted);
   border: 1px solid var(--border);
-  color: var(--text-secondary);
+  color: var(--text-muted);
 }
 </style>

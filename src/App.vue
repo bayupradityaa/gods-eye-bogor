@@ -1,34 +1,15 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted } from 'vue'
 import HomeView from './views/HomeView.vue'
-import Lenis from 'lenis'
-import gsap from 'gsap'
-import { ScrollTrigger } from 'gsap/ScrollTrigger'
-
-gsap.registerPlugin(ScrollTrigger)
-
-let lenis: Lenis
+import { initSmoothScroll, destroySmoothScroll } from '@/composables/useSmoothScroll'
 
 onMounted(() => {
-  lenis = new Lenis({
-    lerp: 0.1,
-    smoothWheel: true,
-  })
-
-  lenis.on('scroll', ScrollTrigger.update)
-
-  gsap.ticker.add((time) => {
-    lenis.raf(time * 1000)
-  })
-
-  gsap.ticker.lagSmoothing(0)
+  // Defers its own cost: for reduced-motion users and touch devices this
+  // resolves without ever fetching the scrolling chunk.
+  initSmoothScroll()
 })
 
-onUnmounted(() => {
-  if (lenis) {
-    lenis.destroy()
-  }
-})
+onUnmounted(() => destroySmoothScroll())
 </script>
 
 <template>
