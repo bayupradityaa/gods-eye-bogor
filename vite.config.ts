@@ -12,10 +12,10 @@ export default defineConfig({
       includeAssets: ['icon.svg', 'apple-touch-icon.png', 'og-image.png', 'robots.txt'],
       manifest: {
         id: '/',
-        name: 'Pantauan Bogor — Kamera CCTV publik Kota Bogor',
+        name: 'Pantauan Bogor — Kamera CCTV publik Kota & Kabupaten Bogor',
         short_name: 'Pantauan Bogor',
         description:
-          'Pantau kamera CCTV publik Kota Bogor secara langsung: cari lokasi, buka feed, dan lihat peta sebaran kamera.',
+          'Pantau kamera CCTV publik Kota Bogor dan Kabupaten Bogor secara langsung: cari lokasi, buka feed, dan lihat peta sebaran kamera.',
         lang: 'id',
         start_url: '/',
         scope: '/',

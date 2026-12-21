@@ -64,7 +64,7 @@ watch(open, (isOpen, _, onCleanup) => {
         @error="imageError = true"
       />
       <div v-else class="absolute inset-0 grid place-items-center text-sm text-white/60">
-        Tidak ada gambar
+        Pratinjau tidak tersedia
       </div>
 
       <button
@@ -114,7 +114,7 @@ watch(open, (isOpen, _, onCleanup) => {
           @error="imageError = true"
         />
         <div v-else class="absolute inset-0 grid place-items-center text-sm text-white/60">
-          Tidak ada gambar
+          Pratinjau tidak tersedia
         </div>
         <div class="absolute bottom-2 left-2">
           <StatusPill :status="status" on-media />

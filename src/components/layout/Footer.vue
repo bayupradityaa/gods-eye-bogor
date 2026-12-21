@@ -15,7 +15,12 @@ const SOURCES = [
   {
     href: 'https://diskominfo.kotabogor.go.id/',
     label: 'Diskominfo Kota Bogor',
-    note: 'Siaran kamera CCTV',
+    note: 'Siaran kamera CCTV Kota Bogor',
+  },
+  {
+    href: 'https://itscctv-dishub.bogorkab.go.id/',
+    label: 'Dishub Kabupaten Bogor',
+    note: 'Siaran kamera CCTV (ITS/ATCS)',
   },
   { href: 'https://www.bmkg.go.id/', label: 'BMKG', note: 'Prakiraan cuaca' },
   {
@@ -35,8 +40,8 @@ const SOURCES = [
           Pantauan Bogor
         </p>
         <p class="mt-3 max-w-sm text-sm leading-relaxed text-text-secondary">
-          Antarmuka publik untuk memantau kamera CCTV Diskominfo Kota Bogor. Platform ini tidak
-          merekam atau mengubah isi siaran.
+          Antarmuka publik untuk memantau kamera CCTV Diskominfo Kota Bogor dan Dinas Perhubungan
+          Kabupaten Bogor. Platform ini tidak merekam atau mengubah isi siaran.
         </p>
         <p v-if="checkedCount > 0" class="mt-4 text-sm text-text-secondary">
           Saat ini <span class="font-medium text-text">{{ onlineCount }} dari {{ totalCount }}</span>

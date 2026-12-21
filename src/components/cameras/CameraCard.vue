@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
-import { Star } from '@lucide/vue'
+import { Star, Video } from '@lucide/vue'
 import type { Camera } from '@/types/camera'
 import { cameraName, formatId, snapshotUrl } from '@/lib/utils'
 import { useCameraPreferences } from '@/composables/useCameraPreferences'
@@ -19,8 +19,12 @@ const name = computed(() => cameraName(props.camera.name))
 
 const imageLoaded = ref(false)
 const imageError = ref(false)
-const previewSrc = computed(() => (available.value ? snapshotUrl(props.camera) : ''))
-const showImage = computed(() => available.value && !imageError.value)
+const previewUrl = computed(() => (available.value ? snapshotUrl(props.camera) : ''))
+const showImage = computed(() => available.value && Boolean(previewUrl.value) && !imageError.value)
+/** Live feed with no usable still frame: say so instead of showing a broken image. */
+const showLivePlaceholder = computed(
+  () => available.value && (!previewUrl.value || imageError.value),
+)
 
 watch(
   () => props.camera.id,
@@ -36,7 +40,7 @@ function toggleFavoriteClick() {
 </script>
 
 <template>
-  <article class="card group relative flex h-full flex-col overflow-hidden transition-colors hover:border-border-hover">
+  <article class="card relative flex h-full flex-col overflow-hidden transition-colors hover:border-border-hover">
     <!-- One full-card button carries the open action; the star sits above it. -->
     <button
       type="button"
@@ -48,8 +52,8 @@ function toggleFavoriteClick() {
     <div class="relative aspect-video w-full overflow-hidden bg-frame">
       <img
         v-if="showImage"
-        :key="previewSrc"
-        :src="previewSrc"
+        :key="previewUrl"
+        :src="previewUrl"
         alt=""
         width="640"
         height="360"
@@ -61,11 +65,19 @@ function toggleFavoriteClick() {
         @error="imageError = true"
       />
 
-      <div v-if="available && !imageLoaded && !imageError" class="skeleton absolute inset-0" />
+      <div v-if="showImage && !imageLoaded" class="skeleton absolute inset-0" />
+
+      <div
+        v-if="showLivePlaceholder"
+        class="absolute inset-0 flex flex-col items-center justify-center gap-1.5 px-3 text-center"
+      >
+        <Video :size="20" class="text-white/35" aria-hidden="true" />
+        <span class="text-xs text-white/60">Siaran langsung</span>
+      </div>
 
       <div
         v-if="!available"
-        class="absolute inset-0 flex items-center justify-center px-3 text-center text-[13px] text-white/75"
+        class="absolute inset-0 hidden items-center justify-center px-3 text-center text-[13px] text-white/75 sm:flex"
       >
         {{ status === 'unknown' ? 'Belum diperiksa' : 'Kamera tidak mengirim gambar' }}
       </div>
@@ -94,7 +106,7 @@ function toggleFavoriteClick() {
       <h3 class="line-clamp-2 text-[13px] font-semibold leading-snug text-text sm:text-sm">
         {{ name }}
       </h3>
-      <p class="mt-1 text-xs text-text-muted">{{ camera.category }}</p>
+      <p class="mt-1 truncate text-xs text-text-muted">{{ camera.category }} · {{ camera.area }}</p>
     </div>
   </article>
 </template>

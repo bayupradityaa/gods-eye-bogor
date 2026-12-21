@@ -28,13 +28,16 @@ const {
   totalResults,
   canLoadMore,
   loadMore,
+  activeArea,
   activeCategory,
   activeStatus,
   searchQuery,
   categoryCounts,
+  areaCounts,
   mappedCount,
   selectedCamera,
   viewerOpen,
+  setArea,
   setCategory,
   setStatus,
   setSearch,
@@ -49,15 +52,15 @@ const { ensureProbed, probing, checkedCount } = useCameraStatus()
 const ABOUT_COLUMNS = [
   {
     heading: 'Sumber video',
-    body: 'Seluruh kamera berasal dari layanan restreamer Diskominfo Kota Bogor. Pantauan Bogor tidak merekam, menyimpan, atau mengubah isi siaran.',
+    body: 'Kamera Kota Bogor berasal dari restreamer Diskominfo Kota Bogor; kamera Kabupaten Bogor dari portal ITS CCTV Dinas Perhubungan Kabupaten Bogor. Pantauan Bogor tidak merekam, menyimpan, atau mengubah isi siaran.',
   },
   {
     heading: 'Status kamera',
-    body: 'Label Aktif atau Tidak aktif diukur dari apakah sumber kamera mengirim gambar saat halaman dibuka. Sebelum pemeriksaan selesai, statusnya ditulis Belum diperiksa.',
+    body: 'Label Aktif atau Tidak aktif diukur saat halaman dibuka: Kota Bogor dari still frame yang dikirim restreamer, Kabupaten Bogor dari playlist HLS resminya. Sebelum pemeriksaan selesai, statusnya ditulis Belum diperiksa.',
   },
   {
     heading: 'Cuaca dan peta',
-    body: 'Prakiraan cuaca BMKG hanya tersedia untuk kamera yang kode wilayahnya terdaftar, dan merupakan prakiraan — bukan pembacaan sensor di lokasi. Peta hanya memuat kamera yang punya koordinat di sumber data; sisanya muncul di daftar.',
+    body: 'Prakiraan cuaca BMKG hanya tersedia untuk kamera yang kode wilayahnya terdaftar, dan merupakan prakiraan — bukan pembacaan sensor di lokasi. Peta memuat kamera yang koordinatnya ada di sumber data. Kamera Kabupaten tidak menyediakan still frame, jadi kartunya tampil tanpa pratinjau gambar.',
   },
 ] as const
 
@@ -156,9 +159,12 @@ onUnmounted(() => {
           <CameraSearch :query="searchQuery" @update:query="setSearch" />
 
           <CameraFilters
+            :area="activeArea"
             :active="activeCategory"
             :status="activeStatus"
             :counts="categoryCounts"
+            :area-counts="areaCounts"
+            @change-area="setArea"
             @change="setCategory"
             @change-status="setStatus"
           />

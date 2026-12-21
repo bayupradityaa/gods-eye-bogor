@@ -1,16 +1,19 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { FilterCategory, FilterStatus } from '@/types/camera'
-import { CATEGORIES } from '@/lib/utils'
+import type { FilterArea, FilterCategory, FilterStatus } from '@/types/camera'
+import { AREAS, CATEGORIES } from '@/lib/utils'
 import { useCameraStatus } from '@/composables/useCameraStatus'
 
 const props = defineProps<{
+  area: FilterArea
   active: FilterCategory
   status: FilterStatus
   counts?: Record<string, number>
+  areaCounts?: Record<string, number>
 }>()
 
 const emit = defineEmits<{
+  changeArea: [area: FilterArea]
   change: [cat: FilterCategory]
   changeStatus: [status: FilterStatus]
 }>()
@@ -37,8 +40,30 @@ const statusOptions = computed(() => [
 <template>
   <div class="flex flex-col gap-4">
     <div>
+      <p class="mb-2 text-sm font-medium text-text">Wilayah</p>
+      <div class="flex flex-wrap gap-2" role="group" aria-label="Filter wilayah">
+        <button
+          v-for="opt in AREAS"
+          :key="opt.value"
+          type="button"
+          class="chip"
+          :aria-pressed="area === opt.value"
+          @click="emit('changeArea', opt.value as FilterArea)"
+        >
+          {{ opt.label }}
+          <span
+            v-if="areaCounts && areaCounts[opt.value] !== undefined"
+            class="text-xs tabular-nums text-text-muted"
+          >
+            {{ areaCounts[opt.value] }}
+          </span>
+        </button>
+      </div>
+    </div>
+
+    <div>
       <p class="mb-2 text-sm font-medium text-text">Kategori</p>
-      <div class="flex flex-wrap gap-2">
+      <div class="hide-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
         <button
           v-for="cat in CATEGORIES"
           :key="cat.value"

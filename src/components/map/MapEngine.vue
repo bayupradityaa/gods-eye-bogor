@@ -22,6 +22,8 @@ const TILE_URLS = {
   dark: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
 }
 
+const COORD_SPREAD = 0.00032
+
 const ATTRIBUTION =
   'Tiles &copy; <a href="https://www.esri.com/" target="_blank" rel="noopener noreferrer">Esri</a> &mdash; Esri, HERE, Garmin, &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors'
 
@@ -111,12 +113,48 @@ function scheduleClusterRefresh() {
 
 function loadData(cams: Camera[]) {
   if (!cluster || !mapInstance.value) return
-  const points = cams.filter(hasCoords).map((c) => ({
-    type: 'Feature' as const,
-    properties: c,
-    geometry: { type: 'Point' as const, coordinates: [c.longitude, c.latitude] },
-  }))
+
+  // Several cameras can share one intersection's source coordinates. Spread
+  // them slightly for display only so each marker stays clickable; the
+  // coordinates stored on the camera (shown in the viewer) stay exact.
+  type MappedCamera = Camera & { latitude: number; longitude: number }
+  const groups = new Map<string, MappedCamera[]>()
+  for (const cam of cams.filter(hasCoords)) {
+    const key = `${cam.latitude},${cam.longitude}`
+    const group = groups.get(key)
+    if (group) group.push(cam)
+    else groups.set(key, [cam])
+  }
+
+  const points: Parameters<Supercluster['load']>[0] = []
+  const latLngs: [number, number][] = []
+  for (const group of groups.values()) {
+    group.forEach((cam, i) => {
+      let latitude = cam.latitude
+      let longitude = cam.longitude
+      if (group.length > 1) {
+        const angle = (2 * Math.PI * i) / group.length
+        latitude += Math.sin(angle) * COORD_SPREAD
+        longitude += Math.cos(angle) * COORD_SPREAD
+      }
+      points.push({
+        type: 'Feature' as const,
+        properties: cam,
+        geometry: { type: 'Point' as const, coordinates: [longitude, latitude] },
+      })
+      latLngs.push([latitude, longitude])
+    })
+  }
+
   cluster.load(points)
+  if (latLngs.length > 0) {
+    // Keep every visible camera in frame when the map loads or filters change.
+    mapInstance.value.fitBounds(L.latLngBounds(latLngs), {
+      padding: [36, 36],
+      maxZoom: 14,
+      animate: false,
+    })
+  }
   updateClusters()
 }
 
@@ -130,12 +168,14 @@ function initMap() {
     attributionControl: true,
     maxBounds: bogorBounds,
     maxBoundsViscosity: 0.8,
-    minZoom: 11,
+    minZoom: 10,
+    maxZoom: 18,
     zoomSnap: 0.5,
   }).setView(BOGOR_CENTER, BOGOR_ZOOM)
 
   tileLayer = L.tileLayer(TILE_URLS[theme.value], {
-    maxZoom: 16,
+    maxZoom: 18,
+    maxNativeZoom: 16,
     attribution: ATTRIBUTION,
   }).addTo(map)
 

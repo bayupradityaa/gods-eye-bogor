@@ -155,7 +155,7 @@ function onKeydown(e: KeyboardEvent) {
                   {{ cameraName(cam.name) }}
                 </span>
                 <span class="mt-0.5 block truncate text-xs text-text-muted">
-                  {{ formatId(cam.id) }} · {{ cam.category }}
+                  {{ formatId(cam.id) }} · {{ cam.category }} · {{ cam.area }}
                 </span>
               </span>
               <StatusPill :status="statusOf(cam)" variant="dot" size="sm" />

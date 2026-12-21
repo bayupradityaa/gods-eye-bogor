@@ -74,7 +74,7 @@ const favouriteCount = computed(() => favoriteCameraList.value.length)
                       {{ cameraName(cam.name) }}
                     </span>
                     <span class="block truncate text-xs text-text-muted">
-                      {{ formatId(cam.id) }} · {{ cam.category }}
+                      {{ formatId(cam.id) }} · {{ cam.category }} · {{ cam.area }}
                     </span>
                   </span>
                 </button>

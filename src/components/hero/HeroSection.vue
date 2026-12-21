@@ -111,8 +111,9 @@ onUnmounted(() => {
           Kamera publik Kota Bogor, bisa dilihat langsung.
         </h1>
         <p class="mt-4 max-w-md text-[15px] leading-relaxed text-text-secondary">
-          {{ totalCount }} titik kamera dari Diskominfo Kota Bogor. Setiap kamera diperiksa saat
-          halaman dibuka, jadi status di sini menunjukkan apakah kamera benar-benar mengirim gambar.
+          {{ totalCount }} titik kamera dari Diskominfo Kota Bogor dan Dinas Perhubungan Kabupaten
+          Bogor. Setiap kamera diperiksa saat halaman dibuka, jadi status di sini menunjukkan apakah
+          kamera benar-benar mengirim gambar.
         </p>
         <p class="mt-4 text-sm text-text-secondary" aria-live="polite">
           <template v-if="checkedCount === 0">Sedang memeriksa kamera…</template>

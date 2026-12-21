@@ -30,7 +30,7 @@ defineExpose({ focus: () => inputRef.value?.focus() })
       :value="query"
       type="search"
       enterkeyhint="search"
-      placeholder="Cari nama jalan, kategori, atau nomor kamera…"
+      placeholder="Cari nama kamera atau lokasi…"
       class="field h-11 pl-10 pr-24"
       @input="emit('update:query', ($event.target as HTMLInputElement).value)"
     />

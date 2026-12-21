@@ -1,4 +1,4 @@
-import type { Camera, CameraCategory, CameraStatus } from '@/types/camera'
+import type { Camera, CameraArea, CameraCategory, CameraStatus } from '@/types/camera'
 
 export function formatId(id: number): string {
   return `CAM ${String(id).padStart(3, '0')}`
@@ -36,10 +36,13 @@ export function cameraName(name: string): string {
 }
 
 /**
- * The restreamer exposes a still frame alongside each HLS playlist at the
- * same /memfs/<uuid> path. It doubles as the card preview and the probe URL.
+ * Still frame for previews. Kota Bogor restreamer exposes one next to each
+ * HLS playlist at the same /memfs/<uuid> path; sources that do not publish
+ * snapshots return an empty string instead of a guessed URL.
  */
 export function snapshotUrl(camera: Camera): string {
+  if (camera.snapshot !== undefined) return camera.snapshot
+  if (camera.probeStream) return ''
   return camera.stream.replace(/\.m3u8($|\?)/, '.jpg$1')
 }
 
@@ -54,11 +57,11 @@ export function formatCoords(camera: Camera): string | null {
   return `${lat} ${lng}`
 }
 
-export function locationOf(camera: Camera): string | null {
+export function locationOf(camera: Camera): string {
   const w = camera.weatherLocation
-  if (!w) return null
+  if (!w) return camera.area
   if (w.village && w.district) return `${w.village}, ${w.district}`
-  return w.village || w.district || null
+  return w.village || w.district || camera.area
 }
 
 export const STATUS_LABEL: Record<CameraStatus, string> = {
@@ -79,6 +82,12 @@ export const CATEGORY_LABEL: Record<CameraCategory, string> = {
   Kantor: 'Kantor',
   Lainnya: 'Lainnya',
 }
+
+export const AREAS: { label: string; value: CameraArea | 'all' }[] = [
+  { label: 'Semua', value: 'all' },
+  { label: 'Kota Bogor', value: 'Kota Bogor' },
+  { label: 'Kabupaten Bogor', value: 'Kabupaten Bogor' },
+]
 
 export const CATEGORIES: { label: string; value: CameraCategory | 'all' }[] = [
   { label: 'Semua', value: 'all' },
