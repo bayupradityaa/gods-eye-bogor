@@ -3,7 +3,7 @@ import { ref, computed } from 'vue'
 type Theme = 'light' | 'dark'
 
 const STORAGE_KEY = 'bogor-live-theme'
-const THEME_COLOR = { dark: '#0b0d11', light: '#f5f6f8' }
+const THEME_COLOR = { dark: '#061014', light: '#f1f7f5' }
 const DEFAULT_THEME: Theme = 'dark'
 
 function getStoredTheme(): Theme {

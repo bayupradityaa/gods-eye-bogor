@@ -81,11 +81,16 @@ yang berbagi koordinat sumber yang sama (beberapa kamera di satu simpang) diseba
 tetap persis dari sumber. Marker mengikuti hasil probe dan disegarkan saat jawaban probe masuk.
 Bagian peta di-*lazy load* saat mendekati viewport.
 
-### Tanpa scroll hijack
-Tidak ada Lenis atau animasi entrance per elemen. Smooth scroll memakai perilaku native
-(`scroll-behavior: smooth` + `scroll-margin-top`) yang otomatis mati untuk
-`prefers-reduced-motion`. Scroll lock modal memakai penghitung referensi kecil di
-`lib/scroll.ts`, sehingga dua dialog yang bertumpuk tidak saling membuka kunci.
+### Tampilan dan gerak
+- Palet "hujan tropis": tinta hijau-kebiruan, aqua untuk interaksi, amber sebagai aksen sinyal;
+  ground berubah di batas bagian (hero, peta, footer).
+- Tipografi: Plus Jakarta Sans untuk UI, Instrument Serif italic untuk kata aksen di judul dan
+  pernyataan penutup.
+- Motion: entrance hero (line mask + monitor) dan reveal lembut saat scroll memakai CSS
+  *scroll-driven animation*; bilah progres baca di navbar memakai `scroll()` timeline. Tanpa
+  JavaScript tambahan, tanpa scroll hijack, dan semuanya mati untuk `prefers-reduced-motion`
+  (konten tetap terlihat di browser tanpa dukungan timeline).
+- Scroll lock modal memakai penghitung referensi kecil di `lib/scroll.ts`.
 
 ### Cuaca BMKG
 `adm4` per kelurahan, cache 3 jam di memori + `localStorage`, penjaga race-condition dengan
@@ -106,8 +111,8 @@ mem-precache aset build, serta tombol **Pasang app** saat browser menawarkan ins
 - `hls.js` dan chunk peta dipisah dari bundle awal.
 - Tailwind CSS v4 dengan token warna semantik (`@theme`) — tidak ada inline style warna di
   template.
-- Font tunggal (Plus Jakarta Sans), gambar pratinjau `lazy` + `decoding="async"` + dimensi
-  eksplisit.
+- Dua keluarga font (Plus Jakarta Sans + Instrument Serif italic), gambar pratinjau `lazy` +
+  `decoding="async"` + dimensi eksplisit.
 
 ---
 

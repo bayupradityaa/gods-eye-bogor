@@ -11,7 +11,13 @@ import WeatherReadout from '@/components/weather/WeatherReadout.vue'
 
 const emit = defineEmits<{ select: [camera: Camera] }>()
 
-const { statusOf, frameAtOf, onlineCount, totalCount, checkedCount } = useCameraStatus()
+const {
+  statusOf,
+  frameAtOf,
+  onlineCount,
+  totalCount,
+  checkedCount,
+} = useCameraStatus()
 
 /** Order that prefers recognisable city-centre cameras once probing answers. */
 const PREFERRED = [79, 81, 82, 100, 118, 120, 124, 198]
@@ -104,32 +110,58 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <section id="top" class="border-b border-border">
-    <div class="container-page grid items-center gap-10 py-10 lg:grid-cols-12 lg:gap-12 lg:py-14">
+  <section id="top" class="hero-stage border-b border-border">
+    <div class="container-page grid items-center gap-10 py-12 lg:grid-cols-12 lg:gap-12 lg:py-16">
       <div class="lg:col-span-5">
-        <h1 class="text-[2rem] font-bold leading-[1.15] tracking-tight sm:text-[2.5rem]">
-          Kamera publik Kota Bogor, bisa dilihat langsung.
+        <h1
+          class="text-[2.4rem] font-extrabold leading-[1.04] tracking-[-0.035em] sm:text-[2.95rem] lg:text-[3.45rem]"
+        >
+          <span class="hero-line-mask">
+            <span class="hero-line-inner" style="--d: 60ms">Bogor terlihat</span>
+          </span>
+          <span class="hero-line-mask">
+            <span class="hero-line-inner" style="--d: 170ms">
+              dari <em class="serif-accent">{{ totalCount }} titik.</em>
+            </span>
+          </span>
         </h1>
-        <p class="mt-4 max-w-md text-[15px] leading-relaxed text-text-secondary">
-          {{ totalCount }} titik kamera dari Diskominfo Kota Bogor dan Dinas Perhubungan Kabupaten
-          Bogor. Setiap kamera diperiksa saat halaman dibuka, jadi status di sini menunjukkan apakah
-          kamera benar-benar mengirim gambar.
+
+        <p
+          class="hero-rise mt-5 max-w-md text-[15px] leading-relaxed text-text-secondary"
+          style="--d: 300ms"
+        >
+          {{ totalCount }} kamera publik di Kota dan Kabupaten Bogor — dari Simpang Gadog sampai
+          Taman Kencana. Setiap kamera diperiksa saat halaman dibuka: hijau berarti benar-benar
+          mengirim gambar.
         </p>
-        <p class="mt-4 text-sm text-text-secondary" aria-live="polite">
-          <template v-if="checkedCount === 0">Sedang memeriksa kamera…</template>
+
+        <p
+          class="hero-rise mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-text-secondary"
+          style="--d: 390ms"
+          aria-live="polite"
+        >
+          <template v-if="checkedCount === 0">Sedang memeriksa {{ totalCount }} kamera…</template>
           <template v-else>
-            <span class="font-semibold text-text">{{ onlineCount }} dari {{ totalCount }}</span>
-            kamera mengirim gambar saat diperiksa.
+            <span
+              v-if="onlineCount > 0"
+              class="live-dot inline-block size-2 rounded-full bg-online"
+              aria-hidden="true"
+            />
+            <span>
+              <span class="font-semibold tabular-nums text-text">{{ onlineCount }} dari {{ totalCount }}</span>
+              kamera sedang mengirim gambar.
+            </span>
           </template>
         </p>
-        <div class="mt-7 flex flex-wrap gap-3">
-          <a href="#cameras" class="btn btn-primary">Jelajahi kamera</a>
-          <a href="#map" class="btn btn-secondary">Lihat peta</a>
+
+        <div class="hero-rise mt-7 flex flex-wrap gap-3" style="--d: 470ms">
+          <a href="#cameras" class="btn btn-primary">Cari kamera</a>
+          <a href="#map" class="btn btn-secondary">Buka peta</a>
         </div>
       </div>
 
-      <div class="lg:col-span-7">
-        <div class="card overflow-hidden">
+      <div class="hero-monitor lg:col-span-7">
+        <div class="monitor-card card overflow-hidden">
           <button
             type="button"
             class="relative block aspect-video w-full bg-frame text-left focus-visible:outline-offset-[-3px]"
@@ -163,7 +195,7 @@ onUnmounted(() => {
             >
               <span>
                 <span class="block text-sm font-medium text-white">Kamera tidak tersedia</span>
-                <span class="mt-1 block text-xs text-white/70">Coba kamera lain di bawah.</span>
+                <span class="mt-1 block text-xs text-white/70">Pilih kamera lain di daftar bawah.</span>
               </span>
             </span>
           </button>
@@ -240,3 +272,133 @@ onUnmounted(() => {
     </div>
   </section>
 </template>
+
+<style scoped>
+.hero-stage {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+/* One atmospheric field, built from the page's own colour tokens. */
+.hero-stage::before {
+  content: "";
+  position: absolute;
+  inset: -20% -12%;
+  z-index: -2;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      36% 46% at 78% 18%,
+      color-mix(in oklab, var(--primary) 26%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      32% 42% at 8% 88%,
+      color-mix(in oklab, var(--accent) 15%, transparent),
+      transparent 72%
+    ),
+    radial-gradient(
+      34% 40% at 45% 108%,
+      color-mix(in oklab, var(--primary) 12%, transparent),
+      transparent 70%
+    );
+  filter: blur(14px);
+  will-change: transform;
+}
+
+.hero-stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: radial-gradient(
+    color-mix(in oklab, var(--text) 22%, transparent) 1px,
+    transparent 1.3px
+  );
+  background-size: 28px 28px;
+  opacity: 0.2;
+  mask-image: radial-gradient(75% 75% at 65% 35%, #000 0%, transparent 78%);
+  -webkit-mask-image: radial-gradient(75% 75% at 65% 35%, #000 0%, transparent 78%);
+}
+
+.hero-line-mask {
+  display: block;
+  overflow: hidden;
+  padding-bottom: 0.16em;
+  margin-bottom: -0.16em;
+}
+
+.hero-line-inner {
+  display: inline-block;
+  animation: hero-line 0.95s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: var(--d, 0ms);
+}
+
+.hero-rise {
+  animation: hero-rise 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: var(--d, 0ms);
+}
+
+.hero-monitor {
+  animation: hero-monitor 0.95s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: 140ms;
+}
+
+.monitor-card {
+  box-shadow:
+    0 30px 80px -42px color-mix(in oklab, var(--primary) 60%, transparent),
+    var(--shadow-lg);
+}
+
+@keyframes hero-line {
+  from {
+    transform: translate3d(0, 108%, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes hero-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes hero-monitor {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .hero-stage::before {
+      animation: hero-drift linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0 900px;
+    }
+  }
+}
+
+@keyframes hero-drift {
+  from {
+    transform: translate3d(0, 0, 0) scale(1.02);
+  }
+  to {
+    transform: translate3d(0, 72px, 0) scale(1.05);
+  }
+}
+</style>

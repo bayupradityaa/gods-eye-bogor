@@ -52,15 +52,15 @@ const { ensureProbed, probing, checkedCount } = useCameraStatus()
 const ABOUT_COLUMNS = [
   {
     heading: 'Sumber video',
-    body: 'Kamera Kota Bogor berasal dari restreamer Diskominfo Kota Bogor; kamera Kabupaten Bogor dari portal ITS CCTV Dinas Perhubungan Kabupaten Bogor. Pantauan Bogor tidak merekam, menyimpan, atau mengubah isi siaran.',
+    body: 'Kamera Kota Bogor datang dari restreamer Diskominfo Kota Bogor; kamera Kabupaten Bogor dari portal ITS CCTV Dinas Perhubungan Kabupaten Bogor. Tidak ada rekaman, penyimpanan, atau perubahan isi siaran.',
   },
   {
-    heading: 'Status kamera',
-    body: 'Label Aktif atau Tidak aktif diukur saat halaman dibuka: Kota Bogor dari still frame yang dikirim restreamer, Kabupaten Bogor dari playlist HLS resminya. Sebelum pemeriksaan selesai, statusnya ditulis Belum diperiksa.',
+    heading: 'Cara status diukur',
+    body: 'Aktif berarti sumber benar-benar mengirim gambar saat halaman dibuka: Kota Bogor lewat still frame, Kabupaten Bogor lewat playlist HLS. Kalau pemeriksaan belum selesai, labelnya Belum diperiksa.',
   },
   {
-    heading: 'Cuaca dan peta',
-    body: 'Prakiraan cuaca BMKG hanya tersedia untuk kamera yang kode wilayahnya terdaftar, dan merupakan prakiraan — bukan pembacaan sensor di lokasi. Peta memuat kamera yang koordinatnya ada di sumber data. Kamera Kabupaten tidak menyediakan still frame, jadi kartunya tampil tanpa pratinjau gambar.',
+    heading: 'Cuaca, peta, dan pratinjau',
+    body: 'Cuaca adalah prakiraan BMKG untuk kamera yang kode wilayahnya terdaftar, bukan sensor di lokasi. Peta memuat kamera yang koordinatnya ada di sumber data. Kamera Kabupaten tidak punya still frame, jadi kartunya tampil tanpa gambar.',
   },
 ] as const
 
@@ -146,11 +146,15 @@ onUnmounted(() => {
       <!-- Camera explorer -->
       <section id="cameras" class="container-page py-12 sm:py-16">
         <SectionHeading
-          title="Jelajahi kamera"
-          description="Cari berdasarkan nama jalan, kategori, atau nomor kamera. Status setiap kamera diperiksa langsung dari sumbernya."
+          description="Saring berdasarkan wilayah, kategori, atau nama tempat. Setiap status diukur langsung dari sumbernya, bukan diasumsikan."
         >
+          <template #title>
+            Pilih titik yang mau <em class="serif-accent">dilihat.</em>
+          </template>
           <template #aside>
-            <p v-if="checkedCount > 0" class="tabular-nums">{{ checkedCount }} kamera diperiksa</p>
+            <p v-if="checkedCount > 0" class="tabular-nums">
+              {{ checkedCount }} kamera sudah diperiksa
+            </p>
             <p v-else>Memeriksa kamera…</p>
           </template>
         </SectionHeading>
@@ -208,16 +212,20 @@ onUnmounted(() => {
 
       <!-- About & provenance -->
       <section id="tentang" class="border-t border-border">
-        <div class="container-page py-12 sm:py-16">
-          <h2 class="text-2xl font-bold tracking-tight sm:text-3xl">Tentang data</h2>
-          <p class="mt-2 max-w-2xl text-sm leading-relaxed text-text-secondary sm:text-[15px]">
-            Pantauan Bogor adalah antarmuka publik independen. Platform ini tidak memiliki kamera
-            sendiri: ia menampilkan ulang siaran yang dipublikasikan Diskominfo Kota Bogor dan
-            prakiraan cuaca BMKG.
-          </p>
+        <div class="container-page py-14 sm:py-20">
+          <div class="reveal">
+            <h2 class="text-2xl font-bold tracking-tight sm:text-[2.1rem]">
+              Dari mana <em class="serif-accent">datanya.</em>
+            </h2>
+            <p class="mt-3 max-w-2xl text-sm leading-relaxed text-text-secondary sm:text-[15px]">
+              Pantauan Bogor adalah antarmuka publik independen. Kami tidak punya kamera sendiri:
+              semua siaran berasal dari Diskominfo Kota Bogor dan ITS CCTV Dishub Kabupaten Bogor,
+              lalu ditampilkan ulang apa adanya.
+            </p>
+          </div>
 
-          <div class="mt-8 grid gap-8 md:grid-cols-3">
-            <div v-for="column in ABOUT_COLUMNS" :key="column.heading">
+          <div class="mt-9 grid gap-8 md:grid-cols-3">
+            <div v-for="column in ABOUT_COLUMNS" :key="column.heading" class="reveal">
               <h3 class="text-[15px] font-semibold">{{ column.heading }}</h3>
               <p class="mt-2 text-sm leading-relaxed text-text-secondary">{{ column.body }}</p>
             </div>

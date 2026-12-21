@@ -33,11 +33,11 @@ const SOFT_BG: Record<CameraStatus, string> = {
 
 /** Fixed bright dot colours for use over dark media in either theme. */
 const MEDIA_DOT: Record<CameraStatus, string> = {
-  online: 'bg-[#45d68e]',
-  offline: 'bg-[#9aa5b5]',
-  connecting: 'bg-[#58b6e0]',
-  error: 'bg-[#f06a6e]',
-  unknown: 'bg-[#c4cbd6]',
+  online: 'bg-[#6fe3a0]',
+  offline: 'bg-[#9db1b7]',
+  connecting: 'bg-[#62d7f0]',
+  error: 'bg-[#ff7f85]',
+  unknown: 'bg-[#c9d6d9]',
 }
 
 const tone = computed(() => TONE[props.status])

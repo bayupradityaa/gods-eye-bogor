@@ -41,7 +41,7 @@ const remaining = computed(() => Math.max(0, props.total - props.cameras.length)
     <div v-if="cameras.length === 0" class="py-20 text-center sm:py-24">
       <p class="text-lg font-semibold">Tidak ada kamera yang cocok</p>
       <p class="mt-1.5 text-sm text-text-secondary">
-        Coba kata kunci lain, atau longgarkan filter kategori dan status.
+        Coba kata kunci lain, atau longgarkan filter wilayah, kategori, dan status.
       </p>
       <button type="button" class="btn btn-secondary mt-6" @click="emit('clear')">
         Hapus semua filter

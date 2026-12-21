@@ -26,13 +26,13 @@ const statusDot = computed(() =>
   checkedCount.value === 0
     ? 'bg-text-muted'
     : onlineCount.value > 0
-      ? 'bg-online'
+      ? 'bg-online live-dot'
       : 'bg-offline',
 )
 </script>
 
 <template>
-  <header class="sticky top-0 z-50 border-b border-border bg-bg/90 backdrop-blur-md">
+  <header class="sticky top-0 z-50 border-b border-border bg-bg/85 backdrop-blur-md">
     <div class="container-page flex h-14 items-center gap-3">
       <a
         href="#top"
@@ -40,7 +40,9 @@ const statusDot = computed(() =>
         aria-label="Pantauan Bogor — ke atas halaman"
       >
         <img src="/icon.svg" alt="" width="28" height="28" class="size-7 rounded-md" />
-        <span class="text-[15px] font-bold tracking-tight">Pantauan Bogor</span>
+        <span class="text-[15px] font-bold tracking-tight">
+          Pantauan Bogor<span class="text-accent-text">.</span>
+        </span>
       </a>
 
       <nav class="ml-3 hidden items-center gap-0.5 md:flex" aria-label="Bagian halaman">
@@ -99,5 +101,7 @@ const statusDot = computed(() =>
         </button>
       </div>
     </div>
+
+    <span class="scroll-progress" aria-hidden="true" />
   </header>
 </template>

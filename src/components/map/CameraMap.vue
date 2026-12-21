@@ -18,12 +18,15 @@ const online = computed(() => mapCameras.value.filter((c) => statusOf(c) === 'on
 </script>
 
 <template>
-  <section class="bg-bg-secondary py-12 sm:py-16">
+  <section class="ground-map py-12 sm:py-16">
     <div class="container-page">
       <SectionHeading
-        title="Peta sebaran kamera"
-        :description="`${mappedCount} dari ${totalCount} kamera punya koordinat di sumber data dan bisa ditampilkan di peta. Kamera lainnya hanya muncul di daftar.`"
+        
+        :description="`${mappedCount} dari ${totalCount} kamera punya koordinat di sumber data dan bisa ditampilkan di peta. Kamera lainnya tetap muncul di daftar.`"
       >
+        <template #title>
+          Sebaran kamera di <em class="serif-accent">peta.</em>
+        </template>
         <template #aside>
           <p class="tabular-nums">
             {{ mapCameras.length }} dari {{ mappedCount }} titik

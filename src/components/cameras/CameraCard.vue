@@ -40,7 +40,7 @@ function toggleFavoriteClick() {
 </script>
 
 <template>
-  <article class="card relative flex h-full flex-col overflow-hidden transition-colors hover:border-border-hover">
+  <article class="card reveal group relative flex h-full flex-col overflow-hidden transition-[border-color,box-shadow] duration-300 hover:border-primary/40 hover:shadow-md">
     <!-- One full-card button carries the open action; the star sits above it. -->
     <button
       type="button"
@@ -59,7 +59,7 @@ function toggleFavoriteClick() {
         height="360"
         loading="lazy"
         decoding="async"
-        class="size-full object-cover transition-opacity duration-300"
+        class="size-full object-cover transition-[opacity,transform] duration-500 group-hover:scale-[1.03]"
         :class="imageLoaded ? 'opacity-100' : 'opacity-0'"
         @load="imageLoaded = true"
         @error="imageError = true"

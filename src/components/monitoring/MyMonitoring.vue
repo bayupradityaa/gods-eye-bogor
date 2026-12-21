@@ -21,20 +21,24 @@ const favouriteCount = computed(() => favoriteCameraList.value.length)
   <section id="watchlist" class="border-t border-border">
     <div class="container-page py-12 sm:py-16">
       <!-- Empty -->
-      <div v-if="!hasPreferences" class="max-w-xl">
-        <h2 class="text-2xl font-bold tracking-tight sm:text-3xl">Tersimpan</h2>
-        <p class="mt-2 text-sm leading-relaxed text-text-secondary sm:text-[15px]">
-          Tandai kamera dengan ikon bintang untuk menyimpannya di sini. Kamera yang terakhir Anda
-          buka juga tercatat. Semua data ini hanya tersimpan di peramban Anda.
+      <div v-if="!hasPreferences" class="reveal max-w-xl">
+        <h2 class="text-2xl font-bold tracking-tight sm:text-[2.1rem]">
+          Belum ada yang <em class="serif-accent">disimpan.</em>
+        </h2>
+        <p class="mt-2.5 text-sm leading-relaxed text-text-secondary sm:text-[15px]">
+          Tandai kamera dengan ikon bintang supaya mudah dibuka lagi. Kamera yang terakhir Anda
+          buka juga tercatat di sini — semuanya tersimpan di peramban ini saja.
         </p>
-        <a href="#cameras" class="btn btn-secondary mt-6">Jelajahi kamera</a>
+        <a href="#cameras" class="btn btn-primary mt-6">Cari kamera</a>
       </div>
 
       <template v-else>
         <SectionHeading
-          title="Tersimpan"
-          description="Kamera yang Anda tandai dan riwayat yang terakhir dibuka. Data ini hanya tersimpan di peramban Anda."
+          description="Kamera yang ditandai dan yang terakhir dibuka. Data ini hanya ada di peramban Anda."
         >
+          <template #title>
+            Yang Anda <em class="serif-accent">simpan.</em>
+          </template>
           <template #aside>
             <p v-if="favouriteCount" class="tabular-nums">{{ favouriteCount }} favorit</p>
           </template>
@@ -62,7 +66,7 @@ const favouriteCount = computed(() => favoriteCameraList.value.length)
               Terakhir dibuka
             </h3>
             <ul class="space-y-2">
-              <li v-for="cam in recentCameraList" :key="cam.id">
+              <li v-for="cam in recentCameraList" :key="cam.id" class="reveal">
                 <button
                   type="button"
                   class="flex w-full items-center gap-3 rounded-lg border border-border bg-surface px-3 py-2.5 text-left transition-colors hover:border-border-hover hover:bg-surface-elevated"
