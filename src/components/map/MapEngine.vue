@@ -6,7 +6,7 @@ import Supercluster from 'supercluster'
 import { useCameraMap, BOGOR_CENTER, BOGOR_ZOOM } from '@/composables/useCameraMap'
 import { useTheme } from '@/composables/useTheme'
 import { useCameraStatus } from '@/composables/useCameraStatus'
-import { formatId, hasCoords } from '@/lib/utils'
+import { cameraName, formatId, hasCoords, STATUS_LABEL } from '@/lib/utils'
 import type { Camera } from '@/types/camera'
 
 const props = defineProps<{ cameras: Camera[] }>()
@@ -14,20 +14,23 @@ const props = defineProps<{ cameras: Camera[] }>()
 const mapContainer = ref<HTMLElement | null>(null)
 const { mapInstance, selectedMapCamera, selectMapCamera } = useCameraMap()
 const { theme } = useTheme()
-const { statusOf } = useCameraStatus()
+const { statusOf, results } = useCameraStatus()
 
 const TILE_URLS = {
-  light: 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
-  dark: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+  light:
+    'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+  dark: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
 }
+
+const ATTRIBUTION =
+  'Tiles &copy; <a href="https://www.esri.com/" target="_blank" rel="noopener noreferrer">Esri</a> &mdash; Esri, HERE, Garmin, &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors'
 
 let cluster: Supercluster | null = null
 const markersLayer = L.layerGroup()
 let tileLayer: L.TileLayer | null = null
 
 function markerHtml(cam: Camera, isSelected: boolean) {
-  const status = statusOf(cam)
-  const isOffline = status !== 'online'
+  const isOffline = statusOf(cam) !== 'online'
   return `
     <div class="pb-marker${isSelected ? ' is-selected' : ''}${isOffline ? ' is-offline' : ''}">
       <span class="pb-marker__ring"></span>
@@ -78,14 +81,9 @@ function updateClusters() {
     }
 
     const cam = feature.properties as Camera
-    const isSelected = selectedMapCamera.value?.id === cam.id
-    const status = statusOf(cam)
-    const label = `${cam.name} (${formatId(cam.id)}) — ${
-      status === 'online' ? 'aktif' : status === 'offline' ? 'tidak aktif' : 'belum diperiksa'
-    }`
-
+    const label = `${cameraName(cam.name)} (${formatId(cam.id)}) — ${STATUS_LABEL[statusOf(cam)]}`
     const icon = L.divIcon({
-      html: markerHtml(cam, isSelected),
+      html: markerHtml(cam, selectedMapCamera.value?.id === cam.id),
       className: 'pb-icon',
       iconSize: [26, 26],
       iconAnchor: [13, 13],
@@ -100,6 +98,15 @@ function updateClusters() {
     marker.on('click', () => selectMapCamera(cam))
     markersLayer.addLayer(marker)
   }
+}
+
+let clusterRefresh: ReturnType<typeof setTimeout> | null = null
+function scheduleClusterRefresh() {
+  if (clusterRefresh) return
+  clusterRefresh = setTimeout(() => {
+    clusterRefresh = null
+    updateClusters()
+  }, 200)
 }
 
 function loadData(cams: Camera[]) {
@@ -128,8 +135,8 @@ function initMap() {
   }).setView(BOGOR_CENTER, BOGOR_ZOOM)
 
   tileLayer = L.tileLayer(TILE_URLS[theme.value], {
-    maxZoom: 19,
-    attribution: '© OpenStreetMap · © CARTO',
+    maxZoom: 16,
+    attribution: ATTRIBUTION,
   }).addTo(map)
 
   markersLayer.addTo(map)
@@ -148,7 +155,6 @@ function initMap() {
 watch(
   () => props.cameras,
   (cams) => loadData(cams),
-  { deep: true },
 )
 
 watch(theme, (t) => {
@@ -156,6 +162,9 @@ watch(theme, (t) => {
 })
 
 watch(selectedMapCamera, () => updateClusters())
+
+// Availability answers arrive one probe at a time; refresh markers in batches.
+watch(results, scheduleClusterRefresh)
 
 onMounted(() => {
   initMap()
@@ -171,26 +180,27 @@ function onResize() {
 onUnmounted(() => {
   window.removeEventListener('resize', onResize)
   if (resizeTimer) clearTimeout(resizeTimer)
+  if (clusterRefresh) clearTimeout(clusterRefresh)
   if (mapInstance.value) {
     mapInstance.value.remove()
     mapInstance.value = null
   }
+  markersLayer.clearLayers()
 })
 </script>
 
 <template>
   <div
     ref="mapContainer"
-    class="pantauan-map w-full h-full"
+    class="pantauan-map h-full w-full"
     role="application"
     aria-label="Peta interaktif sebaran kamera CCTV Kota Bogor"
   />
 </template>
 
 <!--
-  Intentionally unscoped: Leaflet builds its markers and clusters outside of
-  Vue's render tree, so they cannot receive scoped attributes. Everything is
-  namespaced under `.pantauan-map` so nothing leaks into the rest of the app.
+  Intentionally unscoped: Leaflet builds its markers and clusters outside
+  Vue's render tree. Everything is namespaced under `.pantauan-map`.
 -->
 <style>
 .pantauan-map {
@@ -204,10 +214,11 @@ onUnmounted(() => {
 }
 
 .pantauan-map .leaflet-control-attribution {
-  background: color-mix(in srgb, var(--surface) 85%, transparent);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
   color: var(--text-muted);
-  font-size: 10px;
-  border-radius: var(--radius-sm) 0 0 0;
+  font-size: 11px;
+  padding: 2px 6px;
+  border-radius: 6px 0 0 0;
 }
 .pantauan-map .leaflet-control-attribution a {
   color: var(--text-secondary);
@@ -221,111 +232,84 @@ onUnmounted(() => {
 /* ── Camera marker ─────────────────────────── */
 .pantauan-map .pb-marker {
   position: relative;
-  width: 14px;
-  height: 14px;
   display: grid;
   place-items: center;
-  transition: transform 220ms var(--ease-out);
+  width: 16px;
+  height: 16px;
 }
 
 .pantauan-map .pb-marker__core {
-  width: 10px;
-  height: 10px;
+  width: 11px;
+  height: 11px;
   border-radius: 50%;
-  background: var(--status-online);
+  background: var(--online);
   box-shadow:
     0 0 0 2px var(--surface),
     0 2px 6px rgba(0, 0, 0, 0.45);
-  transition:
-    background-color 220ms var(--ease-out),
-    width 220ms var(--ease-out),
-    height 220ms var(--ease-out);
 }
 
 .pantauan-map .pb-marker__ring {
   position: absolute;
   inset: -5px;
   border-radius: 50%;
-  border: 1.5px solid var(--status-online);
+  border: 1.5px solid var(--online);
   opacity: 0;
-  transform: scale(0.75);
+  transform: scale(0.8);
   transition:
-    opacity 220ms var(--ease-out),
-    transform 220ms var(--ease-out);
+    opacity 160ms ease,
+    transform 160ms ease;
 }
 
-.pantauan-map .pb-marker:hover {
-  transform: scale(1.2);
-}
 .pantauan-map .pb-marker:hover .pb-marker__ring {
-  opacity: 0.55;
+  opacity: 0.6;
   transform: scale(1);
 }
 
-/* Offline cameras stay legible but clearly inactive — no pulsing, no colour. */
 .pantauan-map .pb-marker.is-offline .pb-marker__core {
-  background: var(--status-offline);
-  width: 8px;
-  height: 8px;
-  opacity: 0.75;
+  background: var(--offline);
+  width: 9px;
+  height: 9px;
+  opacity: 0.85;
 }
 .pantauan-map .pb-marker.is-offline .pb-marker__ring {
-  border-color: var(--status-offline);
+  border-color: var(--offline);
 }
 
-.pantauan-map .pb-marker.is-selected {
-  transform: scale(1.35);
-}
 .pantauan-map .pb-marker.is-selected .pb-marker__core {
-  background: var(--accent);
-  width: 12px;
-  height: 12px;
+  background: var(--primary);
+  width: 13px;
+  height: 13px;
 }
 .pantauan-map .pb-marker.is-selected .pb-marker__ring {
-  border-color: var(--accent);
+  border-color: var(--primary);
   border-width: 2px;
   opacity: 1;
   transform: scale(1);
-  animation: pb-ring 2s var(--ease-in-out) infinite;
-}
-
-@keyframes pb-ring {
-  0% {
-    transform: scale(1);
-    opacity: 0.9;
-  }
-  100% {
-    transform: scale(1.7);
-    opacity: 0;
-  }
 }
 
 /* ── Cluster ───────────────────────────────── */
 .pantauan-map .pb-cluster {
+  display: grid;
+  place-items: center;
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  display: grid;
-  place-items: center;
   background: var(--surface);
   border: 1.5px solid var(--primary);
   color: var(--primary);
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
   box-shadow: var(--shadow-md);
-  transition: transform 200ms var(--ease-out);
+  transition: transform 160ms ease;
 }
 .pantauan-map .pb-cluster:hover {
-  transform: scale(1.12);
+  transform: scale(1.08);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pantauan-map .pb-marker.is-selected .pb-marker__ring {
-    animation: none;
-  }
-  .pantauan-map .pb-marker,
+  .pantauan-map .pb-marker__ring,
   .pantauan-map .pb-cluster {
     transition: none;
   }

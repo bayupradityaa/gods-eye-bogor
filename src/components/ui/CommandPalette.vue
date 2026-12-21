@@ -1,11 +1,10 @@
 <script setup lang="ts">
 import { ref, computed, watch, nextTick } from 'vue'
-import { CornerDownLeft } from '@lucide/vue'
 import type { Camera } from '@/types/camera'
 import { CAMERAS } from '@/data/cameras'
-import { formatId } from '@/lib/utils'
+import { cameraName, formatId } from '@/lib/utils'
 import { useCameraStatus } from '@/composables/useCameraStatus'
-import { lockScroll, unlockScroll } from '@/composables/useSmoothScroll'
+import { lockScroll, unlockScroll } from '@/lib/scroll'
 import StatusPill from '@/components/ui/StatusPill.vue'
 
 const props = defineProps<{ open: boolean }>()
@@ -25,21 +24,21 @@ const listId = 'palette-list'
 const titleId = 'palette-title'
 
 let lastFocused: HTMLElement | null = null
-/** Tracks our own hold on the shared lock, so unmounting never unlocks someone else's. */
 let holdsLock = false
 
 const results = computed(() => {
   const q = query.value.trim().toLowerCase()
-  if (!q) return CAMERAS.slice(0, 8)
-  return CAMERAS.filter(
-    (c) =>
-      c.name.toLowerCase().includes(q) ||
-      c.category.toLowerCase().includes(q) ||
-      String(c.id).includes(q),
-  ).slice(0, 12)
+  const pool = q
+    ? CAMERAS.filter(
+        (c) =>
+          c.name.toLowerCase().includes(q) ||
+          c.category.toLowerCase().includes(q) ||
+          String(c.id).includes(q),
+      )
+    : CAMERAS
+  return pool.slice(0, q ? 12 : 8)
 })
 
-/** Keep the highlighted row visible during keyboard navigation. */
 watch(selectedIndex, async () => {
   await nextTick()
   dialogRef.value
@@ -54,8 +53,6 @@ watch(
       lastFocused = document.activeElement as HTMLElement | null
       query.value = ''
       selectedIndex.value = 0
-      // Shared lock: also stops the smooth-scroll loop, which otherwise keeps
-      // animating the page behind the dialog.
       lockScroll()
       holdsLock = true
       await nextTick()
@@ -90,7 +87,7 @@ function onKeydown(e: KeyboardEvent) {
     e.preventDefault()
     emit('close')
   } else if (e.key === 'Tab') {
-    // Modal dialog: keep focus on the input.
+    // Modal combobox: keep focus on the input.
     e.preventDefault()
   }
 }
@@ -99,25 +96,19 @@ function onKeydown(e: KeyboardEvent) {
 <template>
   <Teleport to="body">
     <Transition
-      enter-active-class="transition duration-200 ease-out"
+      enter-active-class="transition duration-150 ease-out"
       enter-from-class="opacity-0"
-      leave-active-class="transition duration-150 ease-in"
+      leave-active-class="transition duration-100 ease-in"
       leave-to-class="opacity-0"
     >
       <div
         v-if="open"
-        class="fixed inset-0 z-[1000] flex items-start justify-center px-4 pt-[12vh]"
-        :style="{ background: 'var(--frame-overlay)', backdropFilter: 'blur(4px)' }"
+        class="fixed inset-0 z-[1000] flex items-start justify-center bg-black/65 px-4 pt-[12vh] backdrop-blur-sm"
         @click="emit('close')"
       >
         <div
           ref="dialogRef"
-          class="w-full max-w-lg rounded-xl border overflow-hidden"
-          :style="{
-            background: 'var(--surface-elevated)',
-            borderColor: 'var(--border)',
-            boxShadow: 'var(--shadow-lg)',
-          }"
+          class="card w-full max-w-lg overflow-hidden shadow-lg"
           role="dialog"
           aria-modal="true"
           :aria-labelledby="titleId"
@@ -125,7 +116,7 @@ function onKeydown(e: KeyboardEvent) {
         >
           <h2 :id="titleId" class="sr-only">Cari kamera</h2>
 
-          <div class="relative border-b" :style="{ borderColor: 'var(--border)' }">
+          <div class="border-b border-border">
             <input
               ref="inputRef"
               v-model="query"
@@ -138,13 +129,12 @@ function onKeydown(e: KeyboardEvent) {
                 results[selectedIndex] ? `palette-opt-${results[selectedIndex].id}` : undefined
               "
               placeholder="Cari kamera, kategori, atau nomor…"
-              class="palette-input w-full h-14 pl-4 pr-4 text-sm bg-transparent outline-none"
-              :style="{ color: 'var(--text)' }"
+              class="h-14 w-full bg-transparent px-4 text-[15px] text-text outline-none"
               @keydown="onKeydown"
             />
           </div>
 
-          <ul :id="listId" role="listbox" class="max-h-80 overflow-y-auto p-2 m-0 list-none" data-lenis-prevent>
+          <ul :id="listId" role="listbox" class="m-0 max-h-80 list-none overflow-y-auto p-2">
             <li
               v-for="(cam, i) in results"
               :id="`palette-opt-${cam.id}`"
@@ -152,56 +142,40 @@ function onKeydown(e: KeyboardEvent) {
               role="option"
               :aria-selected="i === selectedIndex"
               :data-active="i === selectedIndex"
-              class="flex items-center gap-3 px-3 py-2.5 rounded-md cursor-pointer"
-              :style="{
-                background: i === selectedIndex ? 'var(--surface-muted)' : 'transparent',
-              }"
+              class="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5"
+              :class="i === selectedIndex && 'bg-surface-muted'"
               @click="emit('select', cam)"
               @mousemove="selectedIndex = i"
             >
               <span class="min-w-0 flex-1">
                 <span
-                  class="block text-sm truncate"
-                  :style="{ color: i === selectedIndex ? 'var(--text)' : 'var(--text-secondary)' }"
+                  class="block truncate text-sm"
+                  :class="i === selectedIndex ? 'text-text' : 'text-text-secondary'"
                 >
-                  {{ cam.name }}
+                  {{ cameraName(cam.name) }}
                 </span>
-                <span
-                  class="block mt-0.5 font-mono text-meta uppercase tracking-widest"
-                  :style="{ color: 'var(--text-muted)' }"
-                >
+                <span class="mt-0.5 block truncate text-xs text-text-muted">
                   {{ formatId(cam.id) }} · {{ cam.category }}
                 </span>
               </span>
               <StatusPill :status="statusOf(cam)" variant="dot" size="sm" />
             </li>
 
-            <li v-if="results.length === 0" class="py-10 text-center list-none">
-              <p class="text-sm" :style="{ color: 'var(--text)' }">Tidak ada kamera yang cocok</p>
-              <p class="mt-1 text-xs" :style="{ color: 'var(--text-muted)' }">
-                Coba kata kunci lain atau periksa ejaannya.
-              </p>
+            <li v-if="results.length === 0" class="list-none py-10 text-center">
+              <p class="text-sm text-text">Tidak ada kamera yang cocok</p>
+              <p class="mt-1 text-xs text-text-muted">Coba kata kunci lain atau periksa ejaannya.</p>
             </li>
           </ul>
 
           <div
-            class="px-4 py-2.5 flex items-center gap-4 font-mono text-meta uppercase tracking-widest border-t"
-            :style="{ borderColor: 'var(--border)', color: 'var(--text-muted)' }"
+            class="flex items-center gap-4 border-t border-border px-4 py-2.5 text-xs text-text-muted"
           >
             <span>↑↓ pilih</span>
-            <span class="inline-flex items-center gap-1">
-              <CornerDownLeft :size="11" aria-hidden="true" /> buka
-            </span>
-            <span>esc tutup</span>
+            <span>Enter buka</span>
+            <span>Esc tutup</span>
           </div>
         </div>
       </div>
     </Transition>
   </Teleport>
 </template>
-
-<style scoped>
-.palette-input::placeholder {
-  color: var(--text-muted);
-}
-</style>

@@ -2,8 +2,6 @@
 
 **[Live: pantauanbogor.netlify.app](https://pantauanbogor.netlify.app)**
 
-> Jendela digital menuju Kota Bogor.
-
 Platform pemantauan kamera CCTV publik Kota Bogor. Satu halaman, 85 titik kamera dari
 Diskominfo Kota Bogor, peta interaktif, prakiraan cuaca BMKG, dan status setiap feed yang
 **diukur** — bukan diasumsikan.
@@ -16,77 +14,89 @@ Diskominfo Kota Bogor, peta interaktif, prakiraan cuaca BMKG, dan status setiap 
 kesehatan di sumber data. Satu-satunya sinyal nyata adalah apakah restreamer benar-benar
 mengirim gambar saat halaman dibuka: setiap playlist HLS punya still frame `.jpg` di path
 `/memfs/<uuid>` yang sama. Probe itu yang mengisi label **Aktif / Tidak aktif**, dan sebelum
-probe selesai UI menampilkan **"Belum diperiksa"** — bukan "aktif".
-
-Konsekuensinya terlihat apa adanya: saat audit terakhir, **65 dari 85** kamera mengirim
-gambar dan **20 tidak** (18 di antaranya berada di host `restreamer6`, 2 di `restreamer4`).
-Angka itu ditampilkan di navbar, hero, status sistem, filter, dan footer. Jika sumber
-memperbaiki host tersebut, angkanya naik sendiri tanpa perubahan kode.
+probe selesai UI menampilkan **"Belum diperiksa"** — bukan "aktif". Jumlah feed aktif
+dihitung di klien dan ditampilkan di navbar, hero, filter, dan footer.
 
 **Keterbatasan data ditampilkan, bukan ditutupi.**
 
 | Keterbatasan | Perlakuan di UI |
 |---|---|
-| Hanya 11 dari 85 kamera punya koordinat | Peta menyebut "11 dari 85 kamera punya koordinat" dan menjelaskan sisanya hanya ada di daftar |
-| Hanya 4 dari 85 kamera punya kode `adm4` BMKG | Baris cuaca menyatakan "Prakiraan cuaca tidak tersedia untuk lokasi kamera ini" untuk 81 kamera lainnya |
-| Tidak ada thumbnail per kamera | Pratinjau memakai still frame dari restreamer; saat tidak tersedia, kartu menyatakan "Kamera tidak tersedia" |
-
-Tidak ada angka, lokasi, koordinat, atau status yang dibuat-buat.
+| Hanya 11 dari 85 kamera punya koordinat | Bagian peta menyebut "11 dari 85 kamera punya koordinat"; sisanya tetap ada di daftar |
+| Hanya 4 dari 85 kamera punya kode `adm4` BMKG | Baris cuaca hanya muncul untuk kamera yang kode wilayahnya terdaftar |
+| Tidak ada thumbnail per kamera | Pratinjau memakai still frame dari restreamer; saat tidak tersedia, kartu menyatakan kamera tidak mengirim gambar |
 
 ---
 
-## Highlight teknis
+## Arsitektur
 
 ### Status terukur (`useCameraStatus`)
 Probe `HEAD` ke still frame setiap kamera, pool 8 permintaan paralel, timeout 8 detik,
 di-cache 5 menit dan disegarkan saat tab kembali fokus. Hasilnya menjadi satu sumber
-kebenaran untuk kartu, marker peta, sidebar, filter ketersediaan, dan penghitung di navbar.
+kebenaran untuk kartu, marker peta, sidebar, filter status, dan penghitung di navbar.
 
 ### Satu implementasi HLS (`useHls`)
-Sebelumnya ada tiga salinan logika HLS yang hampir identik (hero, viewer, dan composable
-mati). Sekarang satu composable dengan timeout yang dapat dikonfigurasi, satu retry senyap
-untuk kegagalan jaringan yang dapat dipulihkan, dan pemetaan status yang jujur:
-`connecting → online | offline | error`. `hls.js` (~200 KB) di-*lazy load* dan hanya diunduh
-saat feed pertama dibuka, jadi tidak masuk chunk awal.
+Satu composable dengan timeout yang dapat dikonfigurasi, satu retry senyap untuk kegagalan
+jaringan yang dapat dipulihkan, dan pemetaan status yang jujur:
+`connecting → online | offline | error`. `hls.js` di-*lazy load* dan hanya diunduh saat feed
+pertama dibuka, jadi tidak masuk chunk awal.
+
+### State bersama yang ringan
+- `useCameras` memegang satu set state filter, hasil, dan sinkronisasi URL untuk seluruh
+  aplikasi — bukan mendaftarkan watcher baru di setiap komponen yang memanggilnya.
+- `useWeather` memberi state per komponen dengan cache bersama per `adm4`, ditambah
+  deduplikasi request yang sedang berjalan, sehingga hero dan viewer tidak saling menimpa.
+  Endpoint publik BMKG: `https://www.bmkg.go.id/publik/cuaca/<adm4>`.
+- `useCameraMap` hanya menurunkan daftar kamera berkoordinat dari hasil filter yang sama.
 
 ### URL state
-`?cam=<id>` untuk deep link kamera, ditambah `?q=` `?cat=` `?status=` untuk pencarian dan
-filter — semuanya lewat History API tanpa router, sehingga sebuah tampilan bisa dibagikan.
+`?cam=<id>` untuk deep link kamera (langsung membuka viewer), ditambah `?q=` `?cat=` `?status=`
+untuk pencarian dan filter — semuanya lewat History API tanpa router, sehingga sebuah
+tampilan bisa dibagikan.
 
 ### Peta
-Leaflet + Supercluster. Marker hijau/abu-abu mengikuti hasil probe. Warna marker memakai
-token tema, jadi mode gelap benar-benar berlaku. Tombol reset kini berfungsi
-(sebelumnya membaca `window.L` yang tidak pernah diisi). Marker bisa dijangkau keyboard dan
-punya `title` + `alt` deskriptif.
+Leaflet + Supercluster dengan ubin Esri Gray Canvas yang mengikuti mode gelap/terang. Marker
+mengikuti hasil probe; cluster bisa diklik untuk memperbesar; marker bisa dijangkau keyboard
+dan punya `title`/`alt` deskriptif. Bagian peta di-*lazy load* saat mendekati viewport.
+
+### Tanpa scroll hijack
+Tidak ada Lenis atau animasi entrance per elemen. Smooth scroll memakai perilaku native
+(`scroll-behavior: smooth` + `scroll-margin-top`) yang otomatis mati untuk
+`prefers-reduced-motion`. Scroll lock modal memakai penghitung referensi kecil di
+`lib/scroll.ts`, sehingga dua dialog yang bertumpuk tidak saling membuka kunci.
 
 ### Cuaca BMKG
-`adm4` per kelurahan, cache 3 jam di `localStorage`, penjaga race-condition dengan request id.
-Hanya ditampilkan untuk kamera yang memang punya lokasi.
+`adm4` per kelurahan, cache 3 jam di memori + `localStorage`, penjaga race-condition dengan
+request id. Hanya ditampilkan untuk kamera yang memang punya lokasi.
 
 ### Aksesibilitas
 `<h1>` nyata, landmark bernama, skip link, `role="dialog"` + `aria-modal` + focus trap pada
-viewer dan command palette, Escape menutup kedua modal, kartu kamera adalah elemen fokusabel
-dengan `Enter`/`Space`, cincin fokus di semua kontrol, `aria-expanded`/`aria-controls` pada
-menu, target sentuh ≥ 36 px, dan `prefers-reduced-motion` dihormati — termasuk Lenis, yang
-sekarang tidak aktif untuk pengguna reduced-motion dan perangkat sentuh.
+viewer, command palette, dan bottom sheet peta, Escape menutup modal, cincin fokus di semua
+kontrol, `aria-pressed` pada chip filter dan favorit, target sentuh yang nyaman, kontras
+warna memenuhi WCAG AA di kedua tema, dan `prefers-reduced-motion` dihormati.
+
+### PWA
+Manifest lengkap (`id`, `scope`, `start_url`, `display: standalone`, `lang: id`) dengan ikon
+PNG 192/512 dan ikon maskable 512, `apple-touch-icon`, service worker Workbox yang
+mem-precache aset build, serta tombol **Pasang app** saat browser menawarkan instalasi.
 
 ### Performa
-`hls.js` dipisah dari chunk awal. GSAP + ScrollTrigger + Lenis dimuat dinamis. Tidak ada lagi
-`transition` universal di `*` yang membebani setiap elemen. Gambar kartu punya
-`width`/`height`/`decoding="async"` + skeleton, pratinjau peta pakai `loading="lazy"`.
+- `hls.js` dan chunk peta dipisah dari bundle awal.
+- Tailwind CSS v4 dengan token warna semantik (`@theme`) — tidak ada inline style warna di
+  template.
+- Font tunggal (Plus Jakarta Sans), gambar pratinjau `lazy` + `decoding="async"` + dimensi
+  eksplisit.
 
 ---
 
 ## Tech stack
 
 - **Framework:** Vue 3 (Composition API) + TypeScript
-- **Build:** Vite 8
+- **Build:** Vite 8 (Rolldown)
 - **Styling:** Tailwind CSS v4 (token-first, lewat `@theme`)
 - **Media:** HLS.js (lazy)
-- **Peta:** Leaflet + Supercluster
-- **Animasi:** GSAP + Lenis (lazy, sadar reduced-motion)
+- **Peta:** Leaflet + Supercluster, ubin Esri
 - **Ikon:** `@lucide/vue`
-- **PWA:** `vite-plugin-pwa`
+- **PWA:** `vite-plugin-pwa` + Workbox
 
 ---
 
@@ -102,11 +112,8 @@ npm run preview    # pratinjau hasil build
 
 Deploy: Netlify, `npm run build` → publish `dist`.
 
-### Variabel lingkungan
-
-Aplikasi ini tidak memakai variabel lingkungan saat ini — seluruh endpoint (BMKG, restreamer,
-tile peta) bersifat publik dan di-*hardcode*. Berkas `.env.*` lama berisi
-`VITE_WS_BACKEND_URL` yang **tidak dirujuk di mana pun** dan kini masuk `.gitignore`.
+Seluruh endpoint (restreamer, BMKG, ubin peta) bersifat publik dan tidak memerlukan variabel
+lingkungan.
 
 ---
 
@@ -116,16 +123,16 @@ tile peta) bersifat publik dan di-*hardcode*. Berkas `.env.*` lama berisi
 src/
 ├── components/
 │   ├── cameras/    CameraCard, CameraGrid, CameraFilters, CameraSearch, CameraViewer
-│   ├── hero/       HeroSection, SystemStatus
+│   ├── hero/       HeroSection
 │   ├── layout/     Navbar, BottomNav, Footer
 │   ├── map/        CameraMap, MapEngine, MapSidebar, CameraPreview
 │   ├── monitoring/ MyMonitoring
-│   ├── ui/         StatusPill, SectionHeading, EditorialDivider, SkeletonBlock, CommandPalette
+│   ├── ui/         StatusPill, SectionHeading, CommandPalette
 │   └── weather/    WeatherReadout
 ├── composables/    useCameras, useCameraMap, useCameraStatus, useHls, useWeather,
-│                   useTheme, useCameraPreferences, usePwaInstall, useMediaQuery
+│                   useTheme, useCameraPreferences, usePwaInstall
 ├── data/cameras.ts 85 catatan kamera statis
-├── lib/            utils (snapshotUrl, formatCoords, status labels), weather
+├── lib/            utils (snapshotUrl, cameraName, formatCoords, label status), weather, scroll
 └── views/HomeView.vue
 ```
 
@@ -137,10 +144,8 @@ Platform ini hanya agregator antarmuka visual.
 
 - **Video CCTV** — Diskominfo Kota Bogor (`*.kotabogor.go.id`). Pantauan Bogor tidak
   merekam, menyimpan, atau mengubah isi siaran.
-- **Prakiraan cuaca** — BMKG (`api.bmkg.go.id`), tingkat kelurahan. Angka yang ditampilkan
+- **Prakiraan cuaca** — BMKG (`www.bmkg.go.id`), tingkat kelurahan. Angka yang ditampilkan
   adalah prakiraan, bukan pembacaan sensor di lokasi kamera.
-- **Peta** — © OpenStreetMap, © CARTO.
-
-Logo Jasa Marga ditampilkan sebagai rencana integrasi; belum ada feed Jasa Marga di data.
+- **Peta** — Ubin © Esri, HERE, Garmin; © OpenStreetMap contributors.
 
 *Dibuat oleh **Bayu Praditya**.*

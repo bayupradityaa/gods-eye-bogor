@@ -3,40 +3,45 @@
 
 <head>
   <meta charset="UTF-8" />
-  <link rel="icon" type="image/webp" href="/Kujang.webp" />
-  <link rel="apple-touch-icon" href="/cctv.svg" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="color-scheme" content="dark light" />
 
-  <title>Pantauan Bogor — CCTV publik Kota Bogor secara langsung</title>
-  <meta name="description" content="Pantauan Bogor menampilkan kamera CCTV publik Kota Bogor secara langsung: 85 titik kamera, peta interaktif, dan status tiap feed. Jendela digital menuju Kota Bogor." />
-  <meta name="keywords" content="CCTV Bogor, kamera publik Bogor, Pantauan Bogor, Gods Eye Bogor, lalu lintas Bogor, live cam Bogor" />
+  <title>Pantauan Bogor — Kamera CCTV publik Kota Bogor</title>
+  <meta name="description" content="Pantau kamera CCTV publik Kota Bogor secara langsung: cari lokasi, buka feed, dan lihat peta sebaran kamera. Status tiap kamera diperiksa saat halaman dibuka." />
   <meta name="author" content="Bayu Praditya" />
   <link rel="canonical" href="https://pantauanbogor.netlify.app/" />
+
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <meta name="theme-color" content="#0b0d11" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Pantauan Bogor" />
 
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Pantauan Bogor" />
   <meta property="og:locale" content="id_ID" />
   <meta property="og:url" content="https://pantauanbogor.netlify.app/" />
-  <meta property="og:title" content="Pantauan Bogor — CCTV publik Kota Bogor secara langsung" />
-  <meta property="og:description" content="Jendela digital menuju Kota Bogor. 85 kamera CCTV publik, peta interaktif, dan status feed secara langsung." />
+  <meta property="og:title" content="Pantauan Bogor — Kamera CCTV publik Kota Bogor" />
+  <meta property="og:description" content="85 kamera CCTV publik Kota Bogor, peta sebaran, dan prakiraan cuaca BMKG dalam satu halaman." />
   <meta property="og:image" content="/og-image.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="Pantauan Bogor — Bogor Berlari" />
+  <meta property="og:image:alt" content="Pantauan Bogor — kamera CCTV publik Kota Bogor" />
 
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Pantauan Bogor — CCTV publik Kota Bogor secara langsung" />
-  <meta name="twitter:description" content="Jendela digital menuju Kota Bogor. 85 kamera CCTV publik, peta interaktif, dan status feed secara langsung." />
+  <meta name="twitter:title" content="Pantauan Bogor — Kamera CCTV publik Kota Bogor" />
+  <meta name="twitter:description" content="85 kamera CCTV publik Kota Bogor, peta sebaran, dan prakiraan cuaca BMKG dalam satu halaman." />
   <meta name="twitter:image" content="/og-image.png" />
-
-  <meta name="theme-color" content="#0A0C10" />
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="preconnect" href="https://restreamer.kotabogor.go.id" />
   <link rel="preconnect" href="https://restreamer2.kotabogor.go.id" />
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="preconnect" href="https://www.bmkg.go.id" />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
 
   <script type="application/ld+json">
     {
@@ -54,14 +59,17 @@
     }
   </script>
 
-  <!-- Anti-flicker: resolve theme before first paint. Dark is the default. -->
+  <!-- Resolve the stored theme before first paint. Dark is the default. -->
   <script>
     (function () {
-      var t = localStorage.getItem('bogor-live-theme')
-      if (t !== 'light' && t !== 'dark') t = 'dark'
+      var t = 'dark'
+      try {
+        var stored = localStorage.getItem('bogor-live-theme')
+        if (stored === 'light' || stored === 'dark') t = stored
+      } catch (e) {}
       document.documentElement.setAttribute('data-theme', t)
       var meta = document.querySelector('meta[name="theme-color"]')
-      if (meta) meta.setAttribute('content', t === 'light' ? '#F7F8FA' : '#0A0C10')
+      if (meta) meta.setAttribute('content', t === 'light' ? '#f5f6f8' : '#0b0d11')
     })()
   </script>
 </head>

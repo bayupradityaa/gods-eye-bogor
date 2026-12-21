@@ -1,10 +1,10 @@
 /**
- * BMKG weather codes, per the standard mapping:
+ * BMKG weather codes:
  *  0 Cerah · 1–2 Cerah Berawan · 3–4 Berawan · 5/10/45 Kabut/Asap
  *  60/61/63/80 Hujan · 95/97 Hujan Petir
  *
- * Only the icon *name* is resolved here; components own the actual imports so
- * the icon set can be tree-shaken.
+ * Only the icon name is resolved here; the component owns the imports so the
+ * icon set stays tree-shaken.
  */
 export type WeatherIconName =
   | 'Sun'
@@ -43,21 +43,9 @@ export function getWeatherIconComponent(code: number, isNight = false): WeatherI
   }
 }
 
-export function formatWeatherTime(localDatetimeStr: string): string {
-  // input format: "2026-08-13 13:00:00"
-  const timePart = localDatetimeStr.split(' ')[1]
-  if (timePart) {
-    const [hours, minutes] = timePart.split(':')
-    return `${hours}.${minutes}`
-  }
-  return ''
-}
-
-export function isNightTime(localDatetimeStr: string): boolean {
-  const timePart = localDatetimeStr.split(' ')[1]
-  if (timePart) {
-    const hours = parseInt(timePart.split(':')[0], 10)
-    return hours < 6 || hours >= 18
-  }
-  return false
+export function isNightTime(localDatetime: string): boolean {
+  const time = localDatetime.split(' ')[1]
+  if (!time) return false
+  const hours = Number(time.split(':')[0])
+  return hours < 6 || hours >= 18
 }

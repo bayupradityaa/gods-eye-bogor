@@ -1,159 +1,122 @@
-import { ref } from 'vue'
-import type { WeatherData, BMKGResponse, BMKGCuaca, WeatherForecast } from '@/types/weather'
-import { formatWeatherTime } from '@/lib/weather'
+import { ref, watch, type Ref } from 'vue'
+import type { WeatherData, BMKGResponse, BMKGCuaca } from '@/types/weather'
 
-const CACHE_TTL_MS = 3 * 60 * 60 * 1000 // 3 hours
+const CACHE_TTL_MS = 3 * 60 * 60 * 1000
+const cache = new Map<string, { data: WeatherData; timestamp: number }>()
+const inflight = new Map<string, Promise<WeatherData>>()
 
-interface CacheData {
-  data: WeatherData
-  timestamp: number
-  analysisDate: string
+function readCache(adm4: string): WeatherData | null {
+  const memory = cache.get(adm4)
+  if (memory && Date.now() - memory.timestamp < CACHE_TTL_MS) return memory.data
+
+  try {
+    const raw = localStorage.getItem(`weather-cache:${adm4}`)
+    if (!raw) return null
+    const stored = JSON.parse(raw) as { data: WeatherData; timestamp: number }
+    if (Date.now() - stored.timestamp >= CACHE_TTL_MS) {
+      localStorage.removeItem(`weather-cache:${adm4}`)
+      return null
+    }
+    cache.set(adm4, stored)
+    return stored.data
+  } catch {
+    return null
+  }
 }
 
-// Global state to persist between component mount/unmount if needed
-const weather = ref<WeatherData | null>(null)
-const loading = ref<boolean>(false)
-const error = ref<string | null>(null)
-const isUsingCache = ref<boolean>(false)
-let currentRequestId = 0
-
-export function useWeather() {
-  
-  async function fetchWeather(adm4?: string) {
-    if (!adm4) {
-      weather.value = null
-      error.value = "Weather unavailable"
-      loading.value = false
-      return
-    }
-
-    const requestId = ++currentRequestId
-    loading.value = true
-    error.value = null
-    isUsingCache.value = false
-    
-    const cacheKey = `weather-cache:${adm4}`
-
-    try {
-      // 1. Check Cache First
-      const cachedStr = localStorage.getItem(cacheKey)
-      if (cachedStr) {
-        try {
-          const cached: CacheData = JSON.parse(cachedStr)
-          const now = Date.now()
-          
-          if (now - cached.timestamp < CACHE_TTL_MS) {
-            weather.value = cached.data
-            isUsingCache.value = true
-            loading.value = false
-            return // Cache is still valid
-          }
-        } catch (e) {
-          console.warn('Invalid cache data', e)
-          localStorage.removeItem(cacheKey)
-        }
-      }
-
-      // 2. Fetch fresh data
-      const res = await fetch(`https://api.bmkg.go.id/publik/prakiraan-cuaca?adm4=${adm4}`)
-      
-      // Stale request protection
-      if (requestId !== currentRequestId) return
-      
-      if (!res.ok) {
-        throw new Error(`Failed to fetch weather: ${res.statusText}`)
-      }
-      
-      const rawData: BMKGResponse = await res.json()
-      
-      // Stale request protection again after parsing
-      if (requestId !== currentRequestId) return
-      
-      // 3. Normalize Data
-      if (rawData.data && rawData.data.length > 0 && rawData.data[0].cuaca) {
-        const locationData = rawData.data[0].lokasi
-        
-        // Flatten all cuaca arrays
-        const allCuaca: BMKGCuaca[] = []
-        rawData.data[0].cuaca.forEach(day => {
-          allCuaca.push(...day)
-        })
-        
-        // Sort by datetime just to be safe
-        allCuaca.sort((a, b) => new Date(a.utc_datetime).getTime() - new Date(b.utc_datetime).getTime())
-        
-        // Find the current or next forecast based on current time
-        const nowUtc = new Date().getTime()
-        let currentIndex = 0
-        
-        for (let i = 0; i < allCuaca.length; i++) {
-          const itemTime = new Date(allCuaca[i].utc_datetime).getTime()
-          // find the first item that is in the future or very recently past (within 3 hours)
-          if (itemTime > nowUtc - (3 * 60 * 60 * 1000)) {
-            currentIndex = i
-            break
-          }
-        }
-        
-        const currentData = allCuaca[currentIndex]
-        if (!currentData) throw new Error("No current weather data found")
-
-        // Prepare forecasts (next 5 items)
-        const forecastItems = allCuaca.slice(currentIndex + 1, currentIndex + 6)
-        const forecast: WeatherForecast[] = forecastItems.map(item => ({
-          datetime: item.utc_datetime,
-          localDatetime: item.local_datetime,
-          temperature: item.t,
-          weatherCode: item.weather,
-          weatherDescription: item.weather_desc
-        }))
-        
-        const normalized: WeatherData = {
-          location: locationData?.desa || locationData?.kecamatan || "Bogor",
-          city: locationData?.kotkab || "Kota Bogor, Jawa Barat",
-          sourceArea: `Data BMKG`,
-          temperature: currentData.t,
-          weatherCode: currentData.weather,
-          weatherDescription: currentData.weather_desc,
-          humidity: currentData.hu,
-          windSpeed: currentData.ws,
-          visibility: currentData.vs_text,
-          forecast: forecast,
-          // Use BMKG local forecast time as the freshness indicator
-          updatedAt: currentData.local_datetime || new Date().toISOString()
-        }
-        
-        // 4. Update State and Cache
-        weather.value = normalized
-        isUsingCache.value = false // Fresh data
-        
-        localStorage.setItem(cacheKey, JSON.stringify({
-          data: normalized,
-          timestamp: Date.now(),
-          analysisDate: currentData.analysis_date
-        } as CacheData))
-        
-      } else {
-        throw new Error("Invalid response format from BMKG")
-      }
-      
-    } catch (e: any) {
-      if (requestId !== currentRequestId) return
-      console.error('Weather fetch error:', e)
-      weather.value = null // clear stale data on error
-      error.value = e.message || 'Cuaca tidak tersedia.'
-    } finally {
-      if (requestId === currentRequestId) {
-        loading.value = false
-      }
-    }
+function writeCache(adm4: string, data: WeatherData) {
+  const entry = { data, timestamp: Date.now() }
+  cache.set(adm4, entry)
+  try {
+    localStorage.setItem(`weather-cache:${adm4}`, JSON.stringify(entry))
+  } catch {
+    // Storage unavailable; the in-memory cache still avoids refetching.
   }
+}
+
+/** BMKG returns UTC timestamps as "YYYY-MM-DD HH:mm:ss" without a zone. */
+function utcMs(value: string): number {
+  return Date.parse(`${value.replace(' ', 'T')}Z`)
+}
+
+function normalize(raw: BMKGResponse): WeatherData {
+  const first = raw.data?.[0]
+  if (!first?.cuaca?.length) throw new Error('Format respons BMKG tidak dikenali')
+
+  const items = first.cuaca.flat()
+  if (items.length === 0) throw new Error('Prakiraan BMKG kosong')
+
+  items.sort((a: BMKGCuaca, b: BMKGCuaca) => utcMs(a.utc_datetime) - utcMs(b.utc_datetime))
+
+  // Closest slot that is not more than three hours old.
+  const cutoff = Date.now() - 3 * 60 * 60 * 1000
+  const current = items.find((item) => utcMs(item.utc_datetime) > cutoff) ?? items[0]
 
   return {
-    weather,
-    loading,
-    error,
-    isUsingCache,
-    fetchWeather
+    temperature: current.t,
+    weatherCode: current.weather,
+    weatherDescription: current.weather_desc,
+    humidity: current.hu,
+    windSpeed: current.ws,
+    updatedAt: current.local_datetime || current.utc_datetime,
   }
+}
+
+async function fetchWeatherData(adm4: string): Promise<WeatherData> {
+  const cached = readCache(adm4)
+  if (cached) return cached
+
+  const pending = inflight.get(adm4)
+  if (pending) return pending
+
+  // BMKG moved the public forecast API; the old api. subdomain now 301s here.
+  const request = fetch(`https://www.bmkg.go.id/publik/cuaca/${adm4}`)
+    .then(async (res) => {
+      if (!res.ok) throw new Error(`BMKG ${res.status}`)
+      const data = normalize((await res.json()) as BMKGResponse)
+      writeCache(adm4, data)
+      return data
+    })
+    .finally(() => inflight.delete(adm4))
+
+  inflight.set(adm4, request)
+  return request
+}
+
+/**
+ * Per-component forecast state. Two cameras on screen at once (hero and
+ * viewer) each keep their own reading, backed by a shared cache by `adm4`.
+ */
+export function useWeather(getAdm4: () => string | undefined) {
+  const weather: Ref<WeatherData | null> = ref(null)
+  const loading = ref(false)
+  const error = ref(false)
+  let requestId = 0
+
+  watch(
+    getAdm4,
+    async (adm4) => {
+      const id = ++requestId
+      weather.value = null
+      error.value = false
+
+      if (!adm4) {
+        loading.value = false
+        return
+      }
+
+      loading.value = true
+      try {
+        const data = await fetchWeatherData(adm4)
+        if (id === requestId) weather.value = data
+      } catch {
+        if (id === requestId) error.value = true
+      } finally {
+        if (id === requestId) loading.value = false
+      }
+    },
+    { immediate: true },
+  )
+
+  return { weather, loading, error }
 }

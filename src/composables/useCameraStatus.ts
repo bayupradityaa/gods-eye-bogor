@@ -18,10 +18,8 @@ const REFRESH_AFTER_MS = 5 * 60 * 1000
  * Availability is measured, never asserted.
  *
  * The Diskominfo restreamer serves a still frame next to every HLS playlist.
- * A 200 means it is producing video right now; a 404 means it is not. There is
- * no status field in the data model and no health endpoint, so this probe is
- * the only honest source of truth available — and where it has no answer, the
- * UI says "unknown" rather than guessing.
+ * A 200 means it is producing video right now; a 404 means it is not. Where
+ * there is no answer yet the UI says "Belum diperiksa", never "aktif".
  */
 const results = ref<Record<number, ProbeResult>>({})
 const probing = ref(false)
@@ -45,8 +43,8 @@ async function probeOne(camera: Camera): Promise<ProbeResult> {
       checkedAt: Date.now(),
     }
   } catch {
-    // Aborted or network-level failure. We cannot reach it, which for this
-    // deployment means the camera is not serving — but classify honestly.
+    // Aborted or network-level failure: the feed did not answer, which for
+    // this deployment means it is not serving right now.
     return { status: 'offline', frameAt: null, checkedAt: Date.now() }
   } finally {
     clearTimeout(timer)

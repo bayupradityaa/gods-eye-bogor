@@ -3,20 +3,13 @@ import type HlsType from 'hls.js'
 import type { CameraStatus } from '@/types/camera'
 
 export interface UseHlsOptions {
-  /**
-   * How long to wait for the first frame before declaring the feed offline.
-   * The hls.js defaults (10s manifest / 20s fragment) are too slow to tell
-   * someone that a camera is down.
-   */
+  /** How long to wait for the first frame before declaring the feed offline. */
   timeoutMs?: number
   autoplay?: boolean
   muted?: boolean
 }
 
-/**
- * hls.js is ~200 KB and only needed once a feed is actually opened, so it is
- * loaded on demand rather than shipped in the entry chunk.
- */
+/** hls.js is ~200 KB and only needed once a feed is opened, so it loads on demand. */
 let hlsModule: Promise<typeof import('hls.js')> | null = null
 function loadHlsModule() {
   hlsModule ??= import('hls.js')
@@ -24,9 +17,8 @@ function loadHlsModule() {
 }
 
 /**
- * Single source of truth for HLS playback, replacing three near-identical
- * inline implementations. Status is derived only from real playback events —
- * nothing is asserted about a feed we have not observed.
+ * Single source of truth for HLS playback. Status comes only from real
+ * playback events — nothing is asserted about a feed we have not observed.
  */
 export function useHls(options: UseHlsOptions = {}) {
   const { timeoutMs = 12000, autoplay = true, muted = true } = options
@@ -38,6 +30,7 @@ export function useHls(options: UseHlsOptions = {}) {
   const hls = shallowRef<HlsType | null>(null)
   let video: HTMLVideoElement | null = null
   let timer: ReturnType<typeof setTimeout> | null = null
+  let nativeHandler: (() => void) | null = null
   let retries = 0
   let currentSrc = ''
   /** Guards against a stale async load finishing after teardown. */
@@ -60,6 +53,10 @@ export function useHls(options: UseHlsOptions = {}) {
 
   function teardown() {
     clearTimer()
+    if (nativeHandler && video) {
+      video.removeEventListener('loadedmetadata', nativeHandler)
+      nativeHandler = null
+    }
     if (hls.value) {
       hls.value.destroy()
       hls.value = null
@@ -69,6 +66,7 @@ export function useHls(options: UseHlsOptions = {}) {
   function destroy() {
     token += 1
     teardown()
+    currentSrc = ''
     if (video) {
       video.pause()
       video.removeAttribute('src')
@@ -122,8 +120,7 @@ export function useHls(options: UseHlsOptions = {}) {
         if (myToken !== token || !data.fatal) return
         clearTimer()
 
-        // One silent retry for a recoverable network failure before we
-        // report the camera as unavailable.
+        // One silent retry for a recoverable network failure.
         if (data.type === Hls.ErrorTypes.NETWORK_ERROR && retries < 1) {
           retries += 1
           status.value = 'connecting'
@@ -136,10 +133,12 @@ export function useHls(options: UseHlsOptions = {}) {
         isPlaying.value = false
       })
     } else if (el.canPlayType('application/vnd.apple.mpegurl')) {
-      el.src = streamUrl
-      el.addEventListener('loadedmetadata', () => {
+      nativeHandler = () => {
+        if (myToken !== token) return
         if (autoplay) el.play().catch(() => { isPlaying.value = false })
-      })
+      }
+      el.addEventListener('loadedmetadata', nativeHandler, { once: true })
+      el.src = streamUrl
     } else {
       clearTimer()
       status.value = 'error'
@@ -169,12 +168,14 @@ export function useHls(options: UseHlsOptions = {}) {
   }
 
   function onWaiting() {
-    // A stall after we have already played is a buffering blip, not an outage.
+    // A stall after playback started is a buffering blip, not an outage.
     if (status.value === 'online') return
     status.value = 'connecting'
   }
 
   function onError() {
+    // Clearing `src` during teardown can surface as a media error.
+    if (!currentSrc) return
     clearTimer()
     status.value = 'error'
     isPlaying.value = false
@@ -188,11 +189,8 @@ export function useHls(options: UseHlsOptions = {}) {
 
   function togglePlay() {
     if (!video) return
-    if (video.paused) {
-      video.play().catch(() => { isPlaying.value = false })
-    } else {
-      video.pause()
-    }
+    if (video.paused) video.play().catch(() => { isPlaying.value = false })
+    else video.pause()
   }
 
   return {

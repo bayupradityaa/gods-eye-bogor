@@ -1,188 +1,100 @@
 @import "tailwindcss";
 
 /* ════════════════════════════════════════════════════════════
-   PANTAUAN BOGOR — DESIGN SYSTEM
-   Dark-first. Single accent. Status is semantic and measured.
+   PANTAUAN BOGOR — DESIGN TOKENS
+   Dark-first monitoring interface. One interactive accent,
+   semantic status colours, measured values only.
    ════════════════════════════════════════════════════════════ */
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 @custom-variant light (&:where([data-theme="light"], [data-theme="light"] *));
 
-/* ─────────────────────────────────────────────
-   TOKENS — Dark (default)
-   ───────────────────────────────────────────── */
 :root {
   color-scheme: dark;
 
-  /* Surfaces — near-black charcoal ramp */
-  --bg: #0a0c10;
-  --bg-secondary: #0e1116;
-  --surface: #12161c;
-  --surface-elevated: #171c24;
-  --surface-muted: #0e1116;
-  --surface-inset: #08090c;
+  --bg: #0b0d11;
+  --bg-secondary: #0f1218;
+  --surface: #141821;
+  --surface-elevated: #1a1f2a;
+  --surface-muted: #10141b;
+  --surface-inset: #080a0e;
 
-  /* Lines */
-  --border: rgba(255, 255, 255, 0.08);
-  --border-hover: rgba(255, 255, 255, 0.15);
-  --border-strong: rgba(255, 255, 255, 0.24);
+  --border: rgba(255, 255, 255, 0.09);
+  --border-hover: rgba(255, 255, 255, 0.18);
+  --border-strong: rgba(255, 255, 255, 0.3);
 
-  /* Text — muted still clears 4.5:1 against --bg, because the metadata layer
-     is set at 10–11px and thin grey micro-type is unreadable. */
-  --text: #f2f4f7;
-  --text-secondary: #98a2b3;
-  --text-muted: #767f8e;
+  --text: #eef2f7;
+  --text-secondary: #aab4c4;
+  --text-muted: #8b96a8;
 
-  /* Brand — Bogor Blue */
-  --blue-100: #d6ecf6;
-  --blue-300: #7fc0dd;
-  --blue-400: #4ca6d4;
-  --blue-500: #1687b8;
-  --blue-600: #1479a6;
-  --blue-700: #106288;
+  --primary: #58b6e0;
+  --primary-solid: #14799f;
+  --primary-hover: #0f6385;
+  --primary-soft: rgba(88, 182, 224, 0.14);
 
-  --primary: var(--blue-400);
-  --primary-dim: rgba(76, 166, 212, 0.12);
-  --primary-soft: rgba(76, 166, 212, 0.22);
-  /* Filled surfaces that carry white text need to be darker than the accent
-     used for text/outlines — #4CA6D4 with white is only 2.72:1. */
-  --primary-solid: var(--blue-600);
-  --primary-solid-hover: var(--blue-700);
+  --favorite: #f0b13e;
+  --favorite-soft: rgba(240, 177, 62, 0.14);
 
-  /* Accent — Bogor Orange. `--accent` is the brand mark (fills, rules, dots);
-     `--accent-text` is the darker step used whenever orange carries text, so
-     small labels clear 4.5:1 on light surfaces. */
-  --accent: #f28c28;
-  --accent-text: #f28c28;
-  --accent-dim: rgba(242, 140, 40, 0.12);
-  --accent-soft: rgba(242, 140, 40, 0.22);
+  --online: #45d68e;
+  --online-soft: rgba(69, 214, 142, 0.14);
+  --offline: #8a95a6;
+  --offline-soft: rgba(255, 255, 255, 0.07);
+  --connecting: var(--primary);
+  --connecting-soft: var(--primary-soft);
+  --error: #f06a6e;
+  --error-soft: rgba(240, 106, 110, 0.14);
 
-  /* Status — semantic, never asserted */
-  --status-online: #3dd68c;
-  --status-online-dim: rgba(61, 214, 140, 0.14);
-  --status-offline: #667085;
-  --status-offline-dim: rgba(255, 255, 255, 0.06);
-  --status-connecting: var(--blue-400);
-  --status-connecting-dim: rgba(76, 166, 212, 0.14);
-  --status-error: #e5484d;
-  --status-error-dim: rgba(229, 72, 77, 0.14);
-
-  --danger: #e5484d;
-  --warning: #e0a106;
-  --focus: var(--blue-400);
-
-  /* Media frame — always the darkest surface, so feeds read as the hero */
   --frame: #05070a;
-  --frame-overlay: rgba(5, 7, 10, 0.62);
+  --overlay: rgba(5, 7, 10, 0.68);
+  --focus: #7cc9ea;
 
-  /* Marquee / info strip */
-  --strip-bg: #0e1116;
-  --strip-text: #98a2b3;
-
-  /* Elevation */
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
-  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.45);
-  --shadow-lg: 0 16px 48px rgba(0, 0, 0, 0.55);
+  --shadow-md: 0 6px 20px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 20px 56px rgba(0, 0, 0, 0.55);
 }
 
-/* ─────────────────────────────────────────────
-   TOKENS — Light
-   ───────────────────────────────────────────── */
 [data-theme="light"] {
   color-scheme: light;
 
-  --bg: #f7f8fa;
-  --bg-secondary: #f1f3f5;
+  --bg: #f5f6f8;
+  --bg-secondary: #eef0f3;
   --surface: #ffffff;
   --surface-elevated: #ffffff;
-  --surface-muted: #f7f8fa;
-  --surface-inset: #eceff3;
+  --surface-muted: #f1f3f6;
+  --surface-inset: #e8ebef;
 
-  --border: #e4e7ec;
-  --border-hover: #d0d5dd;
+  --border: #dce1e8;
+  --border-hover: #c2cad6;
   --border-strong: #98a2b3;
 
   --text: #101828;
-  --text-secondary: #5a6475;
-  --text-muted: #667085;
+  --text-secondary: #465364;
+  --text-muted: #5f6b7c;
 
-  --primary: var(--blue-600);
-  --primary-dim: rgba(20, 121, 166, 0.09);
-  --primary-soft: rgba(20, 121, 166, 0.16);
-  --primary-solid: var(--blue-600);
-  --primary-solid-hover: var(--blue-700);
+  --primary: #0d6e96;
+  --primary-solid: #0d6e96;
+  --primary-hover: #0a5878;
+  --primary-soft: rgba(13, 110, 150, 0.1);
 
-  --accent: #c96a0a;
-  --accent-text: #a85503;
-  --accent-dim: rgba(242, 140, 40, 0.1);
-  --accent-soft: rgba(242, 140, 40, 0.22);
+  --favorite: #a15c07;
+  --favorite-soft: rgba(161, 92, 7, 0.1);
 
-  --status-online: #128a52;
-  --status-online-dim: rgba(18, 138, 82, 0.1);
-  --status-offline: #98a2b3;
-  --status-offline-dim: rgba(16, 24, 40, 0.05);
-  --status-connecting: var(--blue-600);
-  --status-connecting-dim: rgba(20, 121, 166, 0.1);
-  --status-error: #c93038;
-  --status-error-dim: rgba(201, 48, 56, 0.1);
-
-  --danger: #c93038;
-  --warning: #b45309;
-  --focus: var(--blue-600);
+  --online: #0f7a4a;
+  --online-soft: rgba(15, 122, 74, 0.1);
+  --offline: #5c6778;
+  --offline-soft: rgba(16, 24, 40, 0.06);
+  --error: #b4232a;
+  --error-soft: rgba(180, 35, 42, 0.09);
 
   --frame: #0d1117;
-  --frame-overlay: rgba(13, 17, 23, 0.6);
-
-  --strip-bg: #101828;
-  --strip-text: rgba(255, 255, 255, 0.72);
+  --overlay: rgba(13, 17, 23, 0.62);
+  --focus: #0d6e96;
 
   --shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.06);
-  --shadow-md: 0 4px 16px rgba(16, 24, 40, 0.08);
-  --shadow-lg: 0 16px 40px rgba(16, 24, 40, 0.12);
+  --shadow-md: 0 6px 20px rgba(16, 24, 40, 0.08);
+  --shadow-lg: 0 20px 56px rgba(16, 24, 40, 0.14);
 }
 
-/* ─────────────────────────────────────────────
-   TOKENS — Theme-independent
-   ───────────────────────────────────────────── */
-:root {
-  /* Type scale — fluid, one role per step */
-  --fs-display: clamp(2.75rem, 7.4vw, 6rem);
-  --fs-h1: clamp(2rem, 4.4vw, 3.5rem);
-  --fs-h2: clamp(1.5rem, 2.8vw, 2.25rem);
-  --fs-h3: clamp(1.125rem, 1.8vw, 1.5rem);
-  --fs-lg: 1.0625rem;
-  --fs-base: 0.9375rem;
-  --fs-sm: 0.8125rem;
-  --fs-xs: 0.75rem;
-  --fs-2xs: 0.6875rem;
-  --fs-meta: 0.625rem;
-
-  /* Motion */
-  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
-  --dur-fast: 150ms;
-  --dur-base: 250ms;
-  --dur-slow: 450ms;
-
-  /* Layout */
-  --container-max: 1440px;
-  --rail: 320px;
-
-  /* Elevation order — declared, not improvised */
-  --z-content: 10;
-  --z-sticky: 30;
-  --z-nav: 50;
-  --z-map-ui: 800;
-  --z-sheet: 900;
-  --z-overlay: 900;
-  --z-modal: 1000;
-  --z-toast: 1100;
-}
-
-/* ─────────────────────────────────────────────
-   TAILWIND THEME BRIDGE
-   Every token the utility layer may reference.
-   ───────────────────────────────────────────── */
 @theme {
   --color-bg: var(--bg);
   --color-bg-secondary: var(--bg-secondary);
@@ -200,116 +112,38 @@
   --color-text-muted: var(--text-muted);
 
   --color-primary: var(--primary);
-  --color-primary-dim: var(--primary-dim);
   --color-primary-solid: var(--primary-solid);
-  --color-accent: var(--accent);
-  --color-accent-dim: var(--accent-dim);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-soft: var(--primary-soft);
+
+  --color-favorite: var(--favorite);
+  --color-favorite-soft: var(--favorite-soft);
+
+  --color-online: var(--online);
+  --color-online-soft: var(--online-soft);
+  --color-offline: var(--offline);
+  --color-offline-soft: var(--offline-soft);
+  --color-connecting: var(--connecting);
+  --color-connecting-soft: var(--connecting-soft);
+  --color-error: var(--error);
+  --color-error-soft: var(--error-soft);
+
   --color-frame: var(--frame);
+  --color-overlay: var(--overlay);
 
-  --color-online: var(--status-online);
-  --color-offline: var(--status-offline);
-  --color-connecting: var(--status-connecting);
-  --color-error: var(--status-error);
-  --color-danger: var(--danger);
-  --color-warning: var(--warning);
-
-  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
-
-  --text-display: var(--fs-display);
-  --text-h1: var(--fs-h1);
-  --text-h2: var(--fs-h2);
-  --text-h3: var(--fs-h3);
-  --text-lg: var(--fs-lg);
-  --text-base: var(--fs-base);
-  --text-sm: var(--fs-sm);
-  --text-xs: var(--fs-xs);
-  --text-2xs: var(--fs-2xs);
-  --text-meta: var(--fs-meta);
-
-  --radius-xs: 3px;
-  --radius-sm: 5px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
-  --radius-xl: 16px;
-  --radius-2xl: 20px;
-  --radius-3xl: 28px;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 
   --shadow-sm: var(--shadow-sm);
   --shadow-md: var(--shadow-md);
   --shadow-lg: var(--shadow-lg);
-
-  --ease-out-expo: var(--ease-out);
-
-  --animate-pulse-live: pulse-live 2.2s var(--ease-in-out) infinite;
-  --animate-shimmer: shimmer 1.6s linear infinite;
-  --animate-connecting: connecting 1.4s var(--ease-in-out) infinite;
-
-  --container-page: var(--container-max);
 }
 
-/* ─────────────────────────────────────────────
-   KEYFRAMES
-   ───────────────────────────────────────────── */
-@keyframes pulse-live {
-  0%,
-  100% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 0.45;
-    transform: scale(0.82);
-  }
-}
-
-@keyframes connecting {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.25;
-  }
-}
-
-@keyframes shimmer {
-  0% {
-    background-position: -140% 0;
-  }
-  100% {
-    background-position: 240% 0;
-  }
-}
-
-@keyframes marquee {
-  0% {
-    transform: translateX(0);
-  }
-  100% {
-    transform: translateX(-50%);
-  }
-}
-
-/* ─────────────────────────────────────────────
-   BASE
-   ───────────────────────────────────────────── */
+@layer base {
 html {
   scroll-behavior: smooth;
   -webkit-text-size-adjust: 100%;
-}
-
-/* Lenis drives the scroll position itself. Leaving CSS smooth scrolling on
-   would make the browser animate every frame Lenis sets, which reads as
-   rubber-banding. The `lenis` class is added by the library on the root. */
-html.lenis {
-  scroll-behavior: auto;
-}
-
-/* Anchor targets clear the fixed navbar. Lenis applies an equivalent offset
-   itself; this covers the native path used when Lenis is skipped. */
-section[id] {
-  scroll-margin-top: 96px;
+  scrollbar-gutter: stable;
 }
 
 body {
@@ -317,23 +151,20 @@ body {
   background: var(--bg);
   color: var(--text);
   font-family: var(--font-sans);
-  font-size: var(--fs-base);
-  line-height: 1.6;
+  font-size: 1rem;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow-x: hidden;
-  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
 }
 
 h1,
 h2,
 h3,
-h4,
-h5,
-h6 {
-  font-weight: 600;
+h4 {
+  font-weight: 700;
   letter-spacing: -0.02em;
-  line-height: 1.12;
+  line-height: 1.2;
   text-wrap: balance;
   margin: 0;
 }
@@ -342,91 +173,90 @@ p {
   margin: 0;
 }
 
+section[id],
+div[id] {
+  scroll-margin-top: 72px;
+}
+
+#top {
+  scroll-margin-top: 0;
+}
+
 ::selection {
-  background: var(--accent-soft);
+  background: var(--primary-soft);
   color: var(--text);
 }
 
 ::placeholder {
   color: var(--text-muted);
+  opacity: 1;
 }
 
-:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+:where(a, button, summary, [tabindex]):focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
-  border-radius: var(--radius-sm);
 }
 
 :where([disabled], [aria-disabled="true"]) {
   cursor: not-allowed;
 }
 
-/* Theme switching gets a brief, opt-in transition window instead of a
-   permanent universal transition on every element in the document. */
+input[type="search"]::-webkit-search-cancel-button {
+  display: none;
+}
+
+/* Colour transitions run only during an explicit theme switch. */
 [data-theme-transition],
 [data-theme-transition] *,
 [data-theme-transition] *::before,
 [data-theme-transition] *::after {
   transition:
-    background-color var(--dur-base) var(--ease-out),
-    border-color var(--dur-base) var(--ease-out),
-    color var(--dur-base) var(--ease-out) !important;
+    background-color 250ms ease,
+    border-color 250ms ease,
+    color 250ms ease !important;
 }
 
-/* ─────────────────────────────────────────────
-   LAYOUT PRIMITIVES
-   ───────────────────────────────────────────── */
-.layout-container {
+}
+
+/* ── Layout ────────────────────────────────────────────── */
+
+.container-page {
   width: 100%;
-  max-width: var(--container-max);
+  max-width: 1320px;
   margin-inline: auto;
-  padding-inline: 16px;
+  padding-inline: 1rem;
 }
+
 @media (min-width: 640px) {
-  .layout-container {
-    padding-inline: 24px;
+  .container-page {
+    padding-inline: 1.5rem;
   }
 }
+
 @media (min-width: 1024px) {
-  .layout-container {
-    padding-inline: 32px;
+  .container-page {
+    padding-inline: 2rem;
   }
 }
 
-.section-pad {
-  padding-block: clamp(4rem, 8vw, 7rem);
-}
-
-/* ─────────────────────────────────────────────
-   UTILITIES
-   ───────────────────────────────────────────── */
-.tnum {
-  font-variant-numeric: tabular-nums;
-}
-
-.eyebrow {
-  font-size: var(--fs-meta);
-  font-weight: 600;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-
-.rule {
-  height: 1px;
-  background: var(--border);
-}
-
-.sr-only {
+@layer components {
+.skip-link {
   position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
+  top: -80px;
+  left: 1rem;
+  z-index: 1100;
+  padding: 0.625rem 0.875rem;
+  border-radius: 0.5rem;
+  background: var(--surface-elevated);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: 0.875rem;
+  font-weight: 600;
+  transition: top 150ms ease;
+}
+
+.skip-link:focus {
+  top: 0.75rem;
 }
 
 .no-scroll {
@@ -441,6 +271,178 @@ p {
   display: none;
 }
 
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  height: 2.5rem;
+  padding-inline: 1rem;
+  border-radius: 0.625rem;
+  border: 1px solid transparent;
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  text-decoration: none;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease;
+}
+
+.btn-primary {
+  background: var(--primary-solid);
+  color: #fff;
+}
+.btn-primary:hover {
+  background: var(--primary-hover);
+}
+
+.btn-secondary {
+  background: var(--surface);
+  border-color: var(--border);
+  color: var(--text);
+}
+.btn-secondary:hover {
+  border-color: var(--border-hover);
+  background: var(--surface-elevated);
+}
+
+.btn-sm {
+  height: 2.25rem;
+  padding-inline: 0.75rem;
+  font-size: 0.8125rem;
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 0.625rem;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    color 160ms ease,
+    border-color 160ms ease;
+}
+.icon-btn:hover {
+  background: var(--surface-muted);
+  color: var(--text);
+}
+.icon-btn-bordered {
+  border: 1px solid var(--border);
+}
+.icon-btn-bordered:hover {
+  border-color: var(--border-hover);
+}
+.icon-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+  height: 2.25rem;
+  padding-inline: 0.875rem;
+  border-radius: 9999px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease;
+}
+.chip:hover:not(:disabled) {
+  border-color: var(--border-hover);
+  color: var(--text);
+}
+.chip[aria-pressed="true"] {
+  background: var(--primary-soft);
+  border-color: color-mix(in srgb, var(--primary) 35%, transparent);
+  color: var(--primary);
+  font-weight: 600;
+}
+.chip:disabled {
+  opacity: 0.45;
+}
+
+.field {
+  width: 100%;
+  min-width: 0;
+  height: 2.5rem;
+  padding-inline: 0.75rem;
+  border-radius: 0.625rem;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.875rem;
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+.field:hover {
+  border-color: var(--border-hover);
+}
+.field:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-soft);
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 0.875rem;
+}
+
+.nav-link {
+  display: inline-flex;
+  align-items: center;
+  height: 2.25rem;
+  padding-inline: 0.75rem;
+  border-radius: 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  text-decoration: none;
+  transition:
+    background-color 160ms ease,
+    color 160ms ease;
+}
+.nav-link:hover {
+  background: var(--surface-muted);
+  color: var(--text);
+}
+.nav-link[aria-current="true"] {
+  color: var(--text);
+  background: var(--surface-muted);
+  font-weight: 600;
+}
+
 .skeleton {
   background: linear-gradient(
     90deg,
@@ -449,10 +451,10 @@ p {
     var(--surface-muted) 75%
   );
   background-size: 220% 100%;
-  animation: var(--animate-shimmer);
+  animation: shimmer 1.6s linear infinite;
 }
 
-/* Media surfaces never get theme transitions — they would fight playback. */
+/* Media surfaces never take theme transitions. */
 video,
 canvas,
 iframe,
@@ -461,27 +463,39 @@ iframe,
   transition: none !important;
 }
 
-/* ─────────────────────────────────────────────
-   SCROLLBAR
-   ───────────────────────────────────────────── */
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: -140% 0;
+  }
+  100% {
+    background-position: 240% 0;
+  }
+}
+
+/* ── Scrollbar ─────────────────────────────────────────── */
+
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 10px;
+  height: 10px;
 }
 ::-webkit-scrollbar-track {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
   background: var(--border-hover);
-  border-radius: var(--radius-sm);
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
 }
 ::-webkit-scrollbar-thumb:hover {
   background: var(--border-strong);
+  background-clip: padding-box;
 }
 
-/* ─────────────────────────────────────────────
-   REDUCED MOTION
-   ───────────────────────────────────────────── */
+/* ── Reduced motion ────────────────────────────────────── */
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

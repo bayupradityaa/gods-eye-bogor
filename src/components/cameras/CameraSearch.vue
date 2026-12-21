@@ -6,26 +6,22 @@ defineProps<{ query: string }>()
 
 const emit = defineEmits<{
   'update:query': [q: string]
-  'open-palette': []
 }>()
 
 const inputRef = ref<HTMLInputElement | null>(null)
+const shortcut = /Mac|iPhone|iPad/.test(navigator.userAgent) ? '⌘K' : 'Ctrl K'
 
-function onKeydown(e: KeyboardEvent) {
-  if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
-    e.preventDefault()
-    emit('open-palette')
-  }
-}
+defineExpose({ focus: () => inputRef.value?.focus() })
 </script>
 
 <template>
-  <div class="relative group w-full lg:max-w-2xl">
-    <label for="camera-search" class="sr-only">Cari kamera berdasarkan nama, kategori, atau nomor</label>
+  <div class="relative w-full lg:max-w-xl">
+    <label for="camera-search" class="sr-only">
+      Cari kamera berdasarkan nama, kategori, atau nomor
+    </label>
     <Search
       :size="17"
-      class="absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none"
-      :style="{ color: 'var(--text-muted)' }"
+      class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-muted"
       aria-hidden="true"
     />
     <input
@@ -35,54 +31,24 @@ function onKeydown(e: KeyboardEvent) {
       type="search"
       enterkeyhint="search"
       placeholder="Cari nama jalan, kategori, atau nomor kamera…"
-      class="search-input w-full h-13 pl-11 pr-24 rounded-lg text-sm"
+      class="field h-11 pl-10 pr-24"
       @input="emit('update:query', ($event.target as HTMLInputElement).value)"
-      @keydown="onKeydown"
     />
-    <div class="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-2">
+    <div class="absolute right-2.5 top-1/2 flex -translate-y-1/2 items-center gap-1.5">
       <button
         v-if="query"
         type="button"
-        class="grid place-items-center w-6 h-6 rounded-full"
-        :style="{ background: 'var(--surface-muted)', color: 'var(--text-secondary)' }"
+        class="grid size-7 place-items-center rounded-full bg-surface-muted text-text-secondary transition-colors hover:text-text"
         aria-label="Hapus pencarian"
         @click="emit('update:query', '')"
       >
-        <X :size="13" />
+        <X :size="14" />
       </button>
-      <kbd class="search-kbd hidden sm:inline-flex items-center font-mono text-meta">⌘K</kbd>
+      <kbd
+        class="hidden rounded border border-border bg-surface-muted px-1.5 py-0.5 font-mono text-[11px] text-text-muted sm:inline-block"
+      >
+        {{ shortcut }}
+      </kbd>
     </div>
   </div>
 </template>
-
-<style scoped>
-.search-input {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  color: var(--text);
-  transition:
-    border-color 200ms var(--ease-out),
-    box-shadow 200ms var(--ease-out);
-  appearance: none;
-}
-.search-input::-webkit-search-cancel-button {
-  display: none;
-}
-.search-input:hover {
-  border-color: var(--border-hover);
-}
-.search-input:focus {
-  outline: none;
-  border-color: var(--primary);
-  box-shadow: 0 0 0 3px var(--primary-dim);
-}
-
-.search-kbd {
-  height: 22px;
-  padding-inline: 0.4rem;
-  border-radius: var(--radius-sm);
-  background: var(--surface-muted);
-  border: 1px solid var(--border);
-  color: var(--text-muted);
-}
-</style>

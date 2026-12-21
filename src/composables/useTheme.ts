@@ -3,33 +3,26 @@ import { ref, computed } from 'vue'
 type Theme = 'light' | 'dark'
 
 const STORAGE_KEY = 'bogor-live-theme'
-/** Dark-first: a CCTV wall reads as a control room, and the live feeds are the
- *  brightest thing on screen. Light mode remains fully supported. */
+const THEME_COLOR = { dark: '#0b0d11', light: '#f5f6f8' }
 const DEFAULT_THEME: Theme = 'dark'
 
 function getStoredTheme(): Theme {
-  if (typeof window === 'undefined') return DEFAULT_THEME
-  const stored = localStorage.getItem(STORAGE_KEY)
-  if (stored === 'dark' || stored === 'light') return stored
-  return DEFAULT_THEME
+  try {
+    const stored = localStorage.getItem(STORAGE_KEY)
+    return stored === 'dark' || stored === 'light' ? stored : DEFAULT_THEME
+  } catch {
+    return DEFAULT_THEME
+  }
 }
 
 const theme = ref<Theme>(getStoredTheme())
 
 function applyTheme(t: Theme) {
   document.documentElement.setAttribute('data-theme', t)
-
-  const meta = document.querySelector('meta[name="theme-color"]')
-  if (meta) {
-    meta.setAttribute('content', t === 'dark' ? '#0A0C10' : '#F7F8FA')
-  }
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_COLOR[t])
 }
 
-/**
- * A permanent universal transition on every element is far too expensive, so
- * the colour transition is enabled only for the duration of an explicit
- * theme change.
- */
+/** Colour transitions only run for the duration of an explicit theme switch. */
 let transitionTimer: ReturnType<typeof setTimeout> | null = null
 
 export function useTheme() {
@@ -40,9 +33,7 @@ export function useTheme() {
 
     const root = document.documentElement
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    if (!reduceMotion && transitionTimer === null) {
-      root.setAttribute('data-theme-transition', '')
-    }
+    if (!reduceMotion) root.setAttribute('data-theme-transition', '')
     if (transitionTimer) clearTimeout(transitionTimer)
     transitionTimer = setTimeout(() => {
       root.removeAttribute('data-theme-transition')
@@ -50,7 +41,11 @@ export function useTheme() {
     }, 300)
 
     theme.value = t
-    localStorage.setItem(STORAGE_KEY, t)
+    try {
+      localStorage.setItem(STORAGE_KEY, t)
+    } catch {
+      // Private mode / blocked storage: theme still applies for this visit.
+    }
     applyTheme(t)
   }
 

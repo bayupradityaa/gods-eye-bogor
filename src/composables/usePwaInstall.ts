@@ -1,54 +1,43 @@
 import { ref, onMounted, onUnmounted } from 'vue'
 
-export function usePwaInstall() {
-  const deferredPrompt = ref<any>(null)
-  const isInstallable = ref(false)
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>
+}
 
-  const handleBeforeInstallPrompt = (e: Event) => {
-    // Prevent the mini-infobar from appearing on mobile
+let deferredPrompt: BeforeInstallPromptEvent | null = null
+const isInstallable = ref(false)
+
+export function usePwaInstall() {
+  function onBeforeInstallPrompt(e: Event) {
     e.preventDefault()
-    // Stash the event so it can be triggered later.
-    deferredPrompt.value = e
+    deferredPrompt = e as BeforeInstallPromptEvent
     isInstallable.value = true
   }
 
-  const handleAppInstalled = () => {
+  function onAppInstalled() {
+    deferredPrompt = null
     isInstallable.value = false
-    deferredPrompt.value = null
   }
 
   onMounted(() => {
-    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt)
-    window.addEventListener('appinstalled', handleAppInstalled)
+    window.addEventListener('beforeinstallprompt', onBeforeInstallPrompt)
+    window.addEventListener('appinstalled', onAppInstalled)
   })
 
   onUnmounted(() => {
-    window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt)
-    window.removeEventListener('appinstalled', handleAppInstalled)
+    window.removeEventListener('beforeinstallprompt', onBeforeInstallPrompt)
+    window.removeEventListener('appinstalled', onAppInstalled)
   })
 
-  const promptInstall = async () => {
-    if (!deferredPrompt.value) return
-
-    // Show the install prompt
-    deferredPrompt.value.prompt()
-    
-    // Wait for the user to respond to the prompt
-    const { outcome } = await deferredPrompt.value.userChoice
-    
-    if (outcome === 'accepted') {
-      console.log('User accepted the install prompt')
-    } else {
-      console.log('User dismissed the install prompt')
-    }
-    
-    // We've used the prompt, and can't use it again, throw it away
-    deferredPrompt.value = null
+  async function promptInstall() {
+    if (!deferredPrompt) return
+    const prompt = deferredPrompt
+    deferredPrompt = null
     isInstallable.value = false
+    await prompt.prompt()
+    await prompt.userChoice.catch(() => null)
   }
 
-  return {
-    isInstallable,
-    promptInstall
-  }
+  return { isInstallable, promptInstall }
 }
