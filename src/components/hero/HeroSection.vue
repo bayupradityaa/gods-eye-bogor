@@ -1,385 +1,271 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
-import { RotateCw } from '@lucide/vue'
+import { Play, Pause, Volume2, VolumeX, RotateCw } from '@lucide/vue'
 import { CAMERAS } from '@/data/cameras'
 import { useCameraStatus } from '@/composables/useCameraStatus'
 import { useHls } from '@/composables/useHls'
-import { formatCoords, locationOf, formatId } from '@/lib/utils'
-import type { Camera } from '@/types/camera'
+import { cameraName, locationOf } from '@/lib/utils'
+import type { Camera, CameraStatus } from '@/types/camera'
 import StatusPill from '@/components/ui/StatusPill.vue'
 import WeatherReadout from '@/components/weather/WeatherReadout.vue'
 
 const emit = defineEmits<{ select: [camera: Camera] }>()
 
-const { statusOf, frameAtOf, ensureProbed } = useCameraStatus()
+const {
+  statusOf,
+  frameAtOf,
+  onlineCount,
+  totalCount,
+  checkedCount,
+} = useCameraStatus()
 
-/**
- * Featured cameras are chosen from cameras that are actually serving a feed,
- * so the hero never leads with a black rectangle. Falls back to the first
- * records while the probe is still running.
- */
-const FEATURED_FALLBACK = [79, 80, 81, 82, 85, 100]
+/** Order that prefers recognisable city-centre cameras once probing answers. */
+const PREFERRED = [79, 81, 82, 100, 118, 120, 124, 198]
 
-const featured = computed(() => {
+const featured = computed<Camera[]>(() => {
   const online = CAMERAS.filter((c) => statusOf(c) === 'online')
-  if (online.length >= 4) {
-    // Prefer the ones with a weather location: the telemetry panel then has
-    // something real to show.
-    return [...online].sort((a, b) => Number(!!b.weatherLocation) - Number(!!a.weatherLocation)).slice(0, 4)
+  const pool = online.length >= 4 ? online : CAMERAS
+  const rank = (cam: Camera) => {
+    const pref = PREFERRED.indexOf(cam.id)
+    return (pref === -1 ? 100 : pref) - (cam.weatherLocation ? 0.5 : 0)
   }
-  return FEATURED_FALLBACK.map((id) => CAMERAS.find((c) => c.id === id)).filter(
-    (c): c is Camera => Boolean(c),
-  )
+  return [...pool].sort((a, b) => rank(a) - rank(b)).slice(0, 4)
 })
 
 const index = ref(0)
-const activeCamera = computed(() => featured.value[index.value])
+const activeCamera = computed(() => featured.value[index.value] ?? featured.value[0])
+
+watch(featured, () => {
+  if (index.value >= featured.value.length) index.value = 0
+})
 
 const videoRef = ref<HTMLVideoElement | null>(null)
-const { status, isMuted, load, destroy, onPlaying, onPause, onWaiting, onError, toggleMute, togglePlay, isPlaying } =
-  useHls({ timeoutMs: 14000, autoplay: true, muted: true })
+const {
+  status,
+  isPlaying,
+  isMuted,
+  load,
+  destroy,
+  reload,
+  toggleMute,
+  togglePlay,
+  onPlaying,
+  onPause,
+  onWaiting,
+  onError,
+} = useHls({ timeoutMs: 14000, autoplay: true, muted: true })
+
+const activeStatus = computed(() => statusOf(activeCamera.value))
+/** Playback state is authoritative once the stream is actually attempted. */
+const shownStatus = computed<CameraStatus>(() =>
+  status.value === 'unknown' ? activeStatus.value : status.value,
+)
+
+const name = computed(() => (activeCamera.value ? cameraName(activeCamera.value.name) : '—'))
+const location = computed(() => {
+  const cam = activeCamera.value
+  if (!cam) return ''
+  return locationOf(cam) ?? cam.category
+})
+
+watch(activeCamera, (camera) => {
+  if (camera && videoRef.value) load(camera.stream, videoRef.value)
+})
+
+const clock = ref('')
+const nowTick = ref(0)
+let clockTimer: ReturnType<typeof setInterval> | null = null
+
+function tick() {
+  clock.value = new Date().toLocaleTimeString('en-GB', {
+    timeZone: 'Asia/Jakarta',
+    hour12: false,
+  })
+  nowTick.value += 1
+}
+
+const frameLabel = computed(() => {
+  nowTick.value
+  const at = frameAtOf(activeCamera.value)
+  if (!at) return null
+  const secs = Math.max(0, Math.round((Date.now() - at) / 1000))
+  if (secs < 60) return `Gambar ${secs} detik lalu`
+  return `Gambar ${Math.round(secs / 60)} menit lalu`
+})
 
 function selectCamera(i: number) {
   index.value = i
 }
 
-watch(
-  activeCamera,
-  (camera) => {
-    if (camera && videoRef.value) load(camera.stream, videoRef.value)
-  },
-)
-
-/** Clock reflects the viewer's real local time, labelled as such. */
-const clock = ref('')
-let clockTimer: ReturnType<typeof setInterval> | null = null
-
-function tick() {
-  clock.value = new Date().toLocaleTimeString('id-ID', {
-    timeZone: 'Asia/Jakarta',
-    hour12: false,
-  })
-}
-
-/** Frame capture time comes from the server, when it exposes one. */
-const frameLabel = computed(() => {
-  const at = frameAtOf(activeCamera.value)
-  if (!at) return null
-  const secs = Math.max(0, Math.round((Date.now() - at) / 1000))
-  if (secs < 60) return `Frame ${secs} detik lalu`
-  const mins = Math.round(secs / 60)
-  return `Frame ${mins} menit lalu`
-})
-
-const nowTick = ref(0)
-
-const activeStatus = computed(() => statusOf(activeCamera.value))
-
-const coords = computed(() => (activeCamera.value ? formatCoords(activeCamera.value) : null))
-const location = computed(() => (activeCamera.value ? locationOf(activeCamera.value) : null))
-
-let rotation: ReturnType<typeof setInterval> | null = null
-const hovered = ref(false)
-
-function startRotation() {
-  stopRotation()
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-  if (window.matchMedia('(pointer: coarse)').matches) return
-  rotation = setInterval(() => {
-    if (!hovered.value && featured.value.length > 0) {
-      index.value = (index.value + 1) % featured.value.length
-    }
-  }, 12000)
-}
-
-function stopRotation() {
-  if (rotation) {
-    clearInterval(rotation)
-    rotation = null
-  }
-}
-
-onMounted(async () => {
+onMounted(() => {
   tick()
-  clockTimer = setInterval(() => {
-    tick()
-    nowTick.value++
-  }, 1000)
-
-  // Measure first, then pick the best feeds to feature.
-  await ensureProbed()
-  const c = featured.value[0]
-  if (c && videoRef.value) load(c.stream, videoRef.value)
-  startRotation()
+  clockTimer = setInterval(tick, 1000)
+  if (activeCamera.value && videoRef.value) load(activeCamera.value.stream, videoRef.value)
 })
 
 onUnmounted(() => {
-  stopRotation()
   destroy()
   if (clockTimer) clearInterval(clockTimer)
 })
-
-function onCardEnter() {
-  hovered.value = true
-}
-function onCardLeave() {
-  hovered.value = false
-}
 </script>
 
 <template>
-  <section
-    id="top"
-    class="relative isolate pt-28 sm:pt-32 pb-10 sm:pb-14"
-    @mouseenter="onCardEnter"
-    @mouseleave="onCardLeave"
-  >
-    <div class="layout-container">
-      <div class="grid gap-10 lg:grid-cols-12 lg:gap-12 items-center">
-        <!-- Editorial column — a short cascade, capped well under half a second -->
-        <div class="lg:col-span-5">
-          <p v-reveal class="eyebrow flex items-center gap-2.5">
-            <span class="inline-block w-8 h-px" :style="{ background: 'var(--accent)' }" />
-            Kota Bogor · Jawa Barat
-          </p>
+  <section id="top" class="hero-stage border-b border-border">
+    <div class="container-page grid items-center gap-10 py-12 lg:grid-cols-12 lg:gap-12 lg:py-16">
+      <div class="lg:col-span-5">
+        <h1
+          class="text-[2.4rem] font-extrabold leading-[1.04] tracking-[-0.035em] sm:text-[2.95rem] lg:text-[3.45rem]"
+        >
+          <span class="hero-line-mask">
+            <span class="hero-line-inner" style="--d: 60ms">Bogor terlihat</span>
+          </span>
+          <span class="hero-line-mask">
+            <span class="hero-line-inner" style="--d: 170ms">
+              dari <em class="serif-accent">{{ totalCount }} titik.</em>
+            </span>
+          </span>
+        </h1>
 
-          <h1
-            v-reveal="60"
-            class="mt-5 font-extrabold tracking-[-0.045em] leading-[0.86] text-display uppercase"
-          >
-            <span class="block">Bogor</span>
-            <span class="block">Berlari<span :style="{ color: 'var(--accent-text)' }">.</span></span>
-          </h1>
+        <p
+          class="hero-rise mt-5 max-w-md text-[15px] leading-relaxed text-text-secondary"
+          style="--d: 300ms"
+        >
+          {{ totalCount }} kamera publik di Kota dan Kabupaten Bogor — dari Simpang Gadog sampai
+          Taman Kencana. Setiap kamera diperiksa saat halaman dibuka: hijau berarti benar-benar
+          mengirim gambar.
+        </p>
 
-          <p
-            v-reveal="120"
-            class="mt-5 text-lg sm:text-xl font-medium tracking-tight"
-            :style="{ color: 'var(--text)' }"
-          >
-            Real-time eyes across the city.
-          </p>
-          <p
-            v-reveal="160"
-            class="mt-3 text-sm leading-relaxed max-w-md"
-            :style="{ color: 'var(--text-secondary)' }"
-          >
-            {{ CAMERAS.length }} kamera publik Kota Bogor, dari jalur utama hingga taman kota —
-            dapat dipantau langsung tanpa aplikasi tambahan.
-          </p>
-
-          <div v-reveal="200" class="mt-7 flex flex-wrap items-center gap-3">
-            <a
-              href="#cameras"
-              class="btn-primary inline-flex items-center gap-2 h-12 px-6 rounded-md text-sm font-semibold text-white"
-              :style="{ background: 'var(--primary-solid)', color: '#fff' }"
-            >
-              Jelajahi kamera
-              <span aria-hidden="true" class="text-base leading-none">→</span>
-            </a>
-            <a
-              href="#map"
-              class="inline-flex items-center gap-2 h-12 px-6 rounded-md text-sm font-semibold border"
-              :style="{
-                borderColor: 'var(--border)',
-                background: 'var(--surface)',
-                color: 'var(--text)',
-              }"
-            >
-              Lihat peta
-            </a>
-          </div>
-        </div>
-
-        <!-- Instrument column — arrives just after the headline, so the eye
-             reads the words first and then finds the picture. -->
-        <div v-reveal="140" class="lg:col-span-6 lg:col-start-7">
-          <div
-            class="rounded-lg overflow-hidden border"
-            :style="{
-              borderColor: 'var(--border)',
-              background: 'var(--surface)',
-            }"
-          >
-            <!-- Screen -->
-            <button
-              type="button"
-              class="group relative block w-full aspect-video text-left"
-              :style="{ background: 'var(--frame)' }"
-              :aria-label="
-                activeCamera
-                  ? `Buka kamera ${activeCamera.name}`
-                  : 'Kamera unggulan belum tersedia'
-              "
-              @click="activeCamera && emit('select', activeCamera)"
-            >
-              <video
-                ref="videoRef"
-                class="absolute inset-0 w-full h-full object-cover"
-                playsinline
-                :muted="isMuted"
-                @playing="onPlaying"
-                @pause="onPause"
-                @waiting="onWaiting"
-                @error="onError"
-              />
-
-              <!-- Frame corner brackets: the only decoration on the video -->
-              <span class="frame-corner frame-corner--tl" aria-hidden="true" />
-              <span class="frame-corner frame-corner--br" aria-hidden="true" />
-
-              <!-- Top metadata, thin layer over the feed -->
-              <span
-                class="absolute inset-x-0 top-0 p-3 flex items-start justify-between gap-3 pointer-events-none"
-              >
-                <StatusPill :status="activeStatus" size="sm" />
-                <span
-                  class="font-mono text-meta uppercase tracking-widest text-white/85 tabular-nums"
-                  :style="{ textShadow: '0 1px 4px rgba(0,0,0,0.7)' }"
-                >
-                  {{ activeCamera ? formatId(activeCamera.id) : '—' }}
-                </span>
-              </span>
-
-              <!-- Connecting / unavailable overlay -->
-              <span
-                v-if="status === 'connecting'"
-                class="absolute inset-0 grid place-items-center"
-                :style="{ background: 'var(--frame-overlay)' }"
-              >
-                <span
-                  class="font-mono text-2xs uppercase tracking-widest"
-                  :style="{ color: 'var(--status-connecting)' }"
-                >
-                  Menghubungkan…
-                </span>
-              </span>
-              <span
-                v-else-if="status === 'offline' || status === 'error'"
-                class="absolute inset-0 grid place-items-center px-6 text-center"
-                :style="{ background: 'var(--frame-overlay)' }"
-              >
-                <span>
-                  <span
-                    class="block font-mono text-2xs uppercase tracking-widest"
-                    :style="{ color: 'var(--status-error)' }"
-                  >
-                    Kamera tidak tersedia
-                  </span>
-                  <span
-                    class="block mt-2 text-xs"
-                    :style="{ color: 'rgba(255,255,255,0.65)' }"
-                  >
-                    Coba kamera lain di bawah ini.
-                  </span>
-                </span>
-              </span>
-
-              <!-- Hover affordance -->
-              <span
-                class="absolute inset-0 grid place-items-center opacity-0 group-hover:opacity-100 transition-opacity duration-300"
-                aria-hidden="true"
-              >
-                <span
-                  class="px-3 py-1.5 rounded-md text-2xs font-semibold uppercase tracking-widest backdrop-blur-sm"
-                  :style="{
-                    background: 'rgba(5,7,10,0.55)',
-                    color: '#fff',
-                    border: '1px solid rgba(255,255,255,0.16)',
-                  }"
-                >
-                  Buka kamera
-                </span>
-              </span>
-            </button>
-
-            <!-- Data strip -->
-            <div class="px-4 py-3.5 flex flex-wrap items-start justify-between gap-3">
-              <div class="min-w-0">
-                <p
-                  class="text-base sm:text-lg font-semibold tracking-tight truncate"
-                  :style="{ color: 'var(--text)' }"
-                >
-                  {{ activeCamera?.name ?? '—' }}
-                </p>
-                <p
-                  class="mt-1 font-mono text-2xs uppercase tracking-widest truncate"
-                  :style="{ color: 'var(--text-muted)' }"
-                >
-                  {{ location ?? `${activeCamera?.category ?? ''} · Kota Bogor` }}
-                </p>
-              </div>
-
-              <div class="text-right shrink-0 font-mono text-2xs">
-                <p :style="{ color: 'var(--text-secondary)' }" class="tabular-nums">
-                  {{ clock }} <span :style="{ color: 'var(--text-muted)' }">WIB</span>
-                </p>
-                <p class="mt-1" :style="{ color: 'var(--text-muted)' }">
-                  <template v-if="frameLabel">{{ frameLabel }}</template>
-                  <template v-else-if="coords">{{ coords }}</template>
-                  <template v-else>Waktu perangkat Anda</template>
-                </p>
-              </div>
-            </div>
-
-            <!-- Weather, only where BMKG data actually exists for this camera -->
-            <div
-              class="px-4 py-2.5 border-t"
-              :style="{ borderColor: 'var(--border)', background: 'var(--surface-muted)' }"
-            >
-              <WeatherReadout :camera="activeCamera ?? null" />
-            </div>
-
-            <!-- Feed selector -->
-            <div
-              class="flex items-stretch overflow-x-auto hide-scrollbar border-t"
-              :style="{ borderColor: 'var(--border)' }"
-            >
-              <button
-                v-for="(cam, i) in featured"
-                :key="cam.id"
-                type="button"
-                class="relative flex items-center gap-2 px-4 py-2.5 shrink-0 font-mono text-meta uppercase tracking-widest transition-colors"
-                :style="{
-                  color: i === index ? 'var(--text)' : 'var(--text-muted)',
-                  background: i === index ? 'var(--surface-muted)' : 'transparent',
-                  borderRight: '1px solid var(--border)',
-                }"
-                :aria-pressed="i === index"
-                @click="selectCamera(i)"
-              >
-                <StatusPill :status="statusOf(cam)" variant="dot" size="sm" />
-                {{ formatId(cam.id) }}
-                <span
-                  v-if="i === index"
-                  class="absolute bottom-0 inset-x-0 h-0.5"
-                  :style="{ background: 'var(--accent)' }"
-                />
-              </button>
-            </div>
-          </div>
-
-          <!-- Playback + mute, kept off the video itself -->
-          <div class="mt-3 flex items-center justify-between gap-3 font-mono text-meta uppercase tracking-widest" :style="{ color: 'var(--text-muted)' }">
+        <p
+          class="hero-rise mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-text-secondary"
+          style="--d: 390ms"
+          aria-live="polite"
+        >
+          <template v-if="checkedCount === 0">Sedang memeriksa {{ totalCount }} kamera…</template>
+          <template v-else>
+            <span
+              v-if="onlineCount > 0"
+              class="live-dot inline-block size-2 rounded-full bg-online"
+              aria-hidden="true"
+            />
             <span>
-              {{ activeCamera ? `CAM ${String(activeCamera.id).padStart(3, '0')}` : '—' }} ·
-              {{ activeCamera?.category ?? '—' }}
+              <span class="font-semibold tabular-nums text-text">{{ onlineCount }} dari {{ totalCount }}</span>
+              kamera sedang mengirim gambar.
             </span>
-            <span class="flex items-center gap-2">
-              <button type="button" class="hero-ctl" @click="togglePlay">
-                {{ isPlaying ? 'Jeda' : 'Putar' }}
-              </button>
-              <button type="button" class="hero-ctl" @click="toggleMute">
-                {{ isMuted ? 'Suara' : 'Bisu' }}
-              </button>
-              <button
-                type="button"
-                class="hero-ctl inline-flex items-center gap-1.5"
-                @click="activeCamera && videoRef && load(activeCamera.stream, videoRef)"
-              >
-                <RotateCw :size="11" />
-                Muat ulang
-              </button>
+          </template>
+        </p>
+
+        <div class="hero-rise mt-7 flex flex-wrap gap-3" style="--d: 470ms">
+          <a href="#cameras" class="btn btn-primary">Cari kamera</a>
+          <a href="#map" class="btn btn-secondary">Buka peta</a>
+        </div>
+      </div>
+
+      <div class="hero-monitor lg:col-span-7">
+        <div class="monitor-card card overflow-hidden">
+          <button
+            type="button"
+            class="relative block aspect-video w-full bg-frame text-left focus-visible:outline-offset-[-3px]"
+            :aria-label="activeCamera ? `Buka kamera ${name}` : 'Kamera unggulan'"
+            @click="activeCamera && emit('select', activeCamera)"
+          >
+            <video
+              ref="videoRef"
+              class="absolute inset-0 size-full object-cover"
+              playsinline
+              :muted="isMuted"
+              @playing="onPlaying"
+              @pause="onPause"
+              @waiting="onWaiting"
+              @error="onError"
+            />
+
+            <span class="absolute left-3 top-3">
+              <StatusPill :status="shownStatus" on-media />
             </span>
+
+            <span
+              v-if="status === 'connecting'"
+              class="absolute inset-0 grid place-items-center bg-overlay text-sm text-white/90"
+            >
+              Menghubungkan…
+            </span>
+            <span
+              v-else-if="status === 'offline' || status === 'error'"
+              class="absolute inset-0 grid place-items-center bg-overlay px-6 text-center"
+            >
+              <span>
+                <span class="block text-sm font-medium text-white">Kamera tidak tersedia</span>
+                <span class="mt-1 block text-xs text-white/70">Pilih kamera lain di daftar bawah.</span>
+              </span>
+            </span>
+          </button>
+
+          <div class="p-4">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div class="min-w-0">
+                <h2 class="truncate text-base font-semibold">{{ name }}</h2>
+                <p class="mt-0.5 truncate text-sm text-text-secondary">{{ location }}</p>
+              </div>
+              <div class="shrink-0 text-right text-xs tabular-nums text-text-muted">
+                <p>{{ clock }} WIB</p>
+                <p v-if="frameLabel" class="mt-0.5">{{ frameLabel }}</p>
+              </div>
+            </div>
+
+            <div class="mt-3 flex flex-wrap items-center justify-between gap-3">
+              <WeatherReadout :camera="activeCamera ?? null" />
+              <div class="ml-auto flex items-center gap-1.5">
+                <button
+                  type="button"
+                  class="icon-btn icon-btn-bordered size-9"
+                  :aria-label="isPlaying ? 'Jeda video' : 'Putar video'"
+                  @click="togglePlay"
+                >
+                  <Pause v-if="isPlaying" :size="15" />
+                  <Play v-else :size="15" />
+                </button>
+                <button
+                  type="button"
+                  class="icon-btn icon-btn-bordered size-9"
+                  :aria-label="isMuted ? 'Nyalakan suara' : 'Bisukan'"
+                  @click="toggleMute"
+                >
+                  <VolumeX v-if="isMuted" :size="15" />
+                  <Volume2 v-else :size="15" />
+                </button>
+                <button
+                  type="button"
+                  class="icon-btn icon-btn-bordered size-9"
+                  aria-label="Muat ulang video"
+                  @click="reload"
+                >
+                  <RotateCw :size="15" />
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div
+            class="grid grid-cols-2 border-t border-border sm:flex sm:overflow-x-auto"
+            role="group"
+            aria-label="Pilih kamera unggulan"
+          >
+            <button
+              v-for="(cam, i) in featured"
+              :key="cam.id"
+              type="button"
+              class="flex min-w-0 items-center gap-2 border-b border-r border-border px-3 py-2.5 text-left text-[13px] font-medium transition-colors sm:shrink-0 sm:border-b-0 sm:px-3.5 sm:py-3"
+              :class="
+                i === index
+                  ? 'bg-surface-muted text-text'
+                  : 'text-text-secondary hover:bg-surface-muted hover:text-text'
+              "
+              :aria-pressed="i === index"
+              @click="selectCamera(i)"
+            >
+              <StatusPill :status="statusOf(cam)" variant="dot" size="sm" />
+              <span class="truncate">{{ cameraName(cam.name) }}</span>
+            </button>
           </div>
         </div>
       </div>
@@ -388,44 +274,131 @@ function onCardLeave() {
 </template>
 
 <style scoped>
-.frame-corner {
-  position: absolute;
-  width: 22px;
-  height: 22px;
-  border: 1.5px solid var(--accent);
-  opacity: 0.85;
-}
-.frame-corner--tl {
-  top: 10px;
-  left: 10px;
-  border-right: none;
-  border-bottom: none;
-}
-.frame-corner--br {
-  bottom: 10px;
-  right: 10px;
-  border-left: none;
-  border-top: none;
+.hero-stage {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
 }
 
-.hero-ctl {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 36px;
-  padding-inline: 0.7rem;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
-  background: transparent;
-  color: var(--text-secondary);
-  font: inherit;
-  cursor: pointer;
-  transition:
-    color 180ms var(--ease-out),
-    border-color 180ms var(--ease-out);
+/* One atmospheric field, built from the page's own colour tokens. */
+.hero-stage::before {
+  content: "";
+  position: absolute;
+  inset: -20% -12%;
+  z-index: -2;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      36% 46% at 78% 18%,
+      color-mix(in oklab, var(--primary) 26%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      32% 42% at 8% 88%,
+      color-mix(in oklab, var(--accent) 15%, transparent),
+      transparent 72%
+    ),
+    radial-gradient(
+      34% 40% at 45% 108%,
+      color-mix(in oklab, var(--primary) 12%, transparent),
+      transparent 70%
+    );
+  filter: blur(14px);
+  will-change: transform;
 }
-.hero-ctl:hover {
-  color: var(--text);
-  border-color: var(--border-hover);
+
+.hero-stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: radial-gradient(
+    color-mix(in oklab, var(--text) 22%, transparent) 1px,
+    transparent 1.3px
+  );
+  background-size: 28px 28px;
+  opacity: 0.2;
+  mask-image: radial-gradient(75% 75% at 65% 35%, #000 0%, transparent 78%);
+  -webkit-mask-image: radial-gradient(75% 75% at 65% 35%, #000 0%, transparent 78%);
+}
+
+.hero-line-mask {
+  display: block;
+  overflow: hidden;
+  padding-bottom: 0.16em;
+  margin-bottom: -0.16em;
+}
+
+.hero-line-inner {
+  display: inline-block;
+  animation: hero-line 0.95s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: var(--d, 0ms);
+}
+
+.hero-rise {
+  animation: hero-rise 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: var(--d, 0ms);
+}
+
+.hero-monitor {
+  animation: hero-monitor 0.95s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: 140ms;
+}
+
+.monitor-card {
+  box-shadow:
+    0 30px 80px -42px color-mix(in oklab, var(--primary) 60%, transparent),
+    var(--shadow-lg);
+}
+
+@keyframes hero-line {
+  from {
+    transform: translate3d(0, 108%, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes hero-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes hero-monitor {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .hero-stage::before {
+      animation: hero-drift linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0 900px;
+    }
+  }
+}
+
+@keyframes hero-drift {
+  from {
+    transform: translate3d(0, 0, 0) scale(1.02);
+  }
+  to {
+    transform: translate3d(0, 72px, 0) scale(1.05);
+  }
 }
 </style>

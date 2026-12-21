@@ -1,16 +1,19 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { FilterCategory, FilterStatus } from '@/types/camera'
-import { CATEGORIES } from '@/lib/utils'
+import type { FilterArea, FilterCategory, FilterStatus } from '@/types/camera'
+import { AREAS, CATEGORIES } from '@/lib/utils'
 import { useCameraStatus } from '@/composables/useCameraStatus'
 
 const props = defineProps<{
+  area: FilterArea
   active: FilterCategory
   status: FilterStatus
   counts?: Record<string, number>
+  areaCounts?: Record<string, number>
 }>()
 
 const emit = defineEmits<{
+  changeArea: [area: FilterArea]
   change: [cat: FilterCategory]
   changeStatus: [status: FilterStatus]
 }>()
@@ -18,40 +21,61 @@ const emit = defineEmits<{
 const { onlineCount, offlineCount, checkedCount } = useCameraStatus()
 
 const statusOptions = computed(() => [
-  { value: 'all' as const, label: 'Semua', count: props.counts?.all },
+  { value: 'all' as const, label: 'Semua', count: props.counts?.all, dot: '' },
   {
     value: 'online' as const,
     label: 'Aktif',
     count: checkedCount.value ? onlineCount.value : undefined,
+    dot: 'bg-online',
   },
   {
     value: 'offline' as const,
     label: 'Tidak aktif',
     count: checkedCount.value ? offlineCount.value : undefined,
+    dot: 'bg-offline',
   },
 ])
 </script>
 
 <template>
-  <div class="flex flex-col gap-4 mb-8">
-    <!-- Category -->
+  <div class="flex flex-col gap-4">
     <div>
-      <p class="eyebrow mb-3">Kategori</p>
-      <div class="flex gap-2 overflow-x-auto hide-scrollbar pb-1 -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap">
+      <p class="mb-2 text-sm font-medium text-text">Wilayah</p>
+      <div class="flex flex-wrap gap-2" role="group" aria-label="Filter wilayah">
+        <button
+          v-for="opt in AREAS"
+          :key="opt.value"
+          type="button"
+          class="chip"
+          :aria-pressed="area === opt.value"
+          @click="emit('changeArea', opt.value as FilterArea)"
+        >
+          {{ opt.label }}
+          <span
+            v-if="areaCounts && areaCounts[opt.value] !== undefined"
+            class="text-xs tabular-nums text-text-muted"
+          >
+            {{ areaCounts[opt.value] }}
+          </span>
+        </button>
+      </div>
+    </div>
+
+    <div>
+      <p class="mb-2 text-sm font-medium text-text">Kategori</p>
+      <div class="hide-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
         <button
           v-for="cat in CATEGORIES"
           :key="cat.value"
           type="button"
-          class="chip shrink-0"
+          class="chip"
           :aria-pressed="active === cat.value"
-          :class="active === cat.value ? 'chip--on' : 'chip--off'"
           @click="emit('change', cat.value as FilterCategory)"
         >
           {{ cat.label }}
           <span
             v-if="counts && counts[cat.value] !== undefined"
-            class="font-mono text-meta tabular-nums"
-            :style="{ color: 'var(--text-muted)' }"
+            class="text-xs tabular-nums text-text-muted"
           >
             {{ counts[cat.value] }}
           </span>
@@ -59,37 +83,24 @@ const statusOptions = computed(() => [
       </div>
     </div>
 
-    <!-- Measured availability -->
     <div>
-      <p class="eyebrow mb-3">
-        Ketersediaan
-        <span v-if="!checkedCount" class="normal-case tracking-normal">· sedang diperiksa</span>
+      <p class="mb-2 flex items-center gap-2 text-sm font-medium text-text">
+        Status kamera
+        <span v-if="!checkedCount" class="text-xs font-normal text-text-muted">sedang diperiksa…</span>
       </p>
-      <div class="flex gap-2 flex-wrap" role="group" aria-label="Filter ketersediaan feed">
+      <div class="flex flex-wrap gap-2" role="group" aria-label="Filter status kamera">
         <button
           v-for="opt in statusOptions"
           :key="opt.value"
           type="button"
-          class="chip shrink-0"
+          class="chip"
           :aria-pressed="status === opt.value"
-          :class="status === opt.value ? 'chip--on' : 'chip--off'"
           :disabled="opt.value !== 'all' && !checkedCount"
           @click="emit('changeStatus', opt.value)"
         >
-          <span
-            v-if="opt.value !== 'all'"
-            class="w-1.5 h-1.5 rounded-full"
-            :style="{
-              background:
-                opt.value === 'online' ? 'var(--status-online)' : 'var(--status-offline)',
-            }"
-          />
+          <span v-if="opt.dot" class="size-2 rounded-full" :class="opt.dot" aria-hidden="true" />
           {{ opt.label }}
-          <span
-            v-if="opt.count !== undefined"
-            class="font-mono text-meta tabular-nums"
-            :style="{ color: 'var(--text-muted)' }"
-          >
+          <span v-if="opt.count !== undefined" class="text-xs tabular-nums text-text-muted">
             {{ opt.count }}
           </span>
         </button>
@@ -97,40 +108,3 @@ const statusOptions = computed(() => [
     </div>
   </div>
 </template>
-
-<style scoped>
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  height: 36px;
-  padding-inline: 0.875rem;
-  border-radius: 9999px;
-  border: 1px solid var(--border);
-  font-size: var(--fs-2xs);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  cursor: pointer;
-  transition:
-    background-color 180ms var(--ease-out),
-    border-color 180ms var(--ease-out),
-    color 180ms var(--ease-out);
-}
-.chip--off {
-  background: transparent;
-  color: var(--text-secondary);
-}
-.chip--off:hover {
-  border-color: var(--border-hover);
-  color: var(--text);
-}
-.chip--on {
-  background: var(--accent-dim);
-  border-color: var(--accent-soft);
-  color: var(--accent-text);
-}
-.chip:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-</style>

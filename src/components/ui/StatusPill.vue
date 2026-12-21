@@ -6,72 +6,68 @@ import { STATUS_LABEL } from '@/lib/utils'
 const props = withDefaults(
   defineProps<{
     status: CameraStatus
-    /** `dot` is for dense contexts (cards, markers); `pill` adds the label. */
-    variant?: 'dot' | 'pill' | 'inline'
+    /** `dot` is for dense contexts (lists, map markers, switchers). */
+    variant?: 'pill' | 'dot'
     size?: 'sm' | 'md'
+    /** Overlay on a dark video/still frame: fixed light-on-dark colours in both themes. */
+    onMedia?: boolean
   }>(),
-  { variant: 'pill', size: 'md' },
+  { variant: 'pill', size: 'sm', onMedia: false },
 )
 
-const tone = computed(() => {
-  switch (props.status) {
-    case 'online':
-      return { fg: 'var(--status-online)', bg: 'var(--status-online-dim)' }
-    case 'offline':
-      return { fg: 'var(--status-offline)', bg: 'var(--status-offline-dim)' }
-    case 'connecting':
-      return { fg: 'var(--status-connecting)', bg: 'var(--status-connecting-dim)' }
-    case 'error':
-      return { fg: 'var(--status-error)', bg: 'var(--status-error-dim)' }
-    default:
-      return { fg: 'var(--text-muted)', bg: 'var(--status-offline-dim)' }
-  }
-})
+const TONE: Record<CameraStatus, string> = {
+  online: 'text-online',
+  offline: 'text-offline',
+  connecting: 'text-connecting',
+  error: 'text-error',
+  unknown: 'text-text-muted',
+}
 
+const SOFT_BG: Record<CameraStatus, string> = {
+  online: 'bg-online-soft',
+  offline: 'bg-offline-soft',
+  connecting: 'bg-connecting-soft',
+  error: 'bg-error-soft',
+  unknown: 'bg-offline-soft',
+}
+
+/** Fixed bright dot colours for use over dark media in either theme. */
+const MEDIA_DOT: Record<CameraStatus, string> = {
+  online: 'bg-[#6fe3a0]',
+  offline: 'bg-[#9db1b7]',
+  connecting: 'bg-[#62d7f0]',
+  error: 'bg-[#ff7f85]',
+  unknown: 'bg-[#c9d6d9]',
+}
+
+const tone = computed(() => TONE[props.status])
+const bg = computed(() => SOFT_BG[props.status])
 const label = computed(() => STATUS_LABEL[props.status])
-
-/**
- * `unknown` never animates and never reads as live — an unmeasured camera is
- * not a live camera.
- */
-const animated = computed(() => props.status === 'online' || props.status === 'connecting')
 </script>
 
 <template>
   <span
     v-if="variant === 'dot'"
-    class="inline-block rounded-full shrink-0"
-    :class="[size === 'sm' ? 'w-1.5 h-1.5' : 'w-2 h-2', animated && 'animate-pulse-live']"
-    :style="{ background: tone.fg }"
+    class="inline-block shrink-0 rounded-full bg-current"
+    :class="[tone, size === 'sm' ? 'size-2' : 'size-2.5']"
     role="img"
     :aria-label="label"
   />
 
   <span
-    v-else-if="variant === 'inline'"
-    class="inline-flex items-center gap-2 shrink-0 font-mono uppercase"
-    :class="size === 'sm' ? 'text-meta' : 'text-2xs'"
-    :style="{ color: tone.fg }"
+    v-else-if="onMedia"
+    class="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-black/60 px-2 py-0.5 text-xs font-medium text-white backdrop-blur-sm"
   >
-    <span
-      class="rounded-full w-1.5 h-1.5"
-      :class="animated && 'animate-pulse-live'"
-      :style="{ background: tone.fg }"
-    />
+    <span class="size-1.5 rounded-full" :class="MEDIA_DOT[status]" aria-hidden="true" />
     {{ label }}
   </span>
 
   <span
     v-else
-    class="inline-flex items-center gap-1.5 rounded-full border font-mono uppercase tracking-wider shrink-0"
-    :class="size === 'sm' ? 'text-meta px-1.5 py-0.5' : 'text-2xs px-2 py-1'"
-    :style="{ color: tone.fg, background: tone.bg, borderColor: tone.bg }"
+    class="inline-flex shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium"
+    :class="[tone, bg, size === 'md' && 'px-2.5 py-1']"
   >
-    <span
-      class="rounded-full w-1.5 h-1.5"
-      :class="animated && 'animate-pulse-live'"
-      :style="{ background: tone.fg }"
-    />
+    <span class="size-1.5 rounded-full bg-current" aria-hidden="true" />
     {{ label }}
   </span>
 </template>

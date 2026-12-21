@@ -10,20 +10,29 @@ function loadIds(key: string): number[] {
   try {
     const raw = localStorage.getItem(key)
     if (!raw) return []
-    const parsed = JSON.parse(raw)
-    if (Array.isArray(parsed)) return parsed.filter((id): id is number => typeof id === 'number')
-    return []
+    const parsed: unknown = JSON.parse(raw)
+    return Array.isArray(parsed) ? parsed.filter((id): id is number => typeof id === 'number') : []
   } catch {
     return []
   }
 }
 
 function saveIds(key: string, ids: number[]) {
-  localStorage.setItem(key, JSON.stringify(ids))
+  try {
+    localStorage.setItem(key, JSON.stringify(ids))
+  } catch {
+    // Storage can be blocked or full; the in-memory list still works.
+  }
 }
 
 const favorites = ref<number[]>(loadIds(FAVORITES_KEY))
 const recentIds = ref<number[]>(loadIds(RECENT_KEY))
+
+function camerasFor(ids: number[]): Camera[] {
+  return ids
+    .map((id) => CAMERAS.find((c) => c.id === id))
+    .filter((c): c is Camera => c !== undefined)
+}
 
 export function useCameraPreferences() {
   function isFavorite(id: number): boolean {
@@ -31,50 +40,25 @@ export function useCameraPreferences() {
   }
 
   function toggleFavorite(id: number) {
-    const idx = favorites.value.indexOf(id)
-    if (idx >= 0) {
-      favorites.value.splice(idx, 1)
-    } else {
-      favorites.value.push(id)
-    }
+    favorites.value = isFavorite(id)
+      ? favorites.value.filter((fid) => fid !== id)
+      : [...favorites.value, id]
     saveIds(FAVORITES_KEY, favorites.value)
   }
 
   function addRecent(id: number) {
-    const filtered = recentIds.value.filter((rid) => rid !== id)
-    filtered.unshift(id)
-    recentIds.value = filtered.slice(0, MAX_RECENT)
+    recentIds.value = [id, ...recentIds.value.filter((rid) => rid !== id)].slice(0, MAX_RECENT)
     saveIds(RECENT_KEY, recentIds.value)
   }
 
-  function clearRecent() {
-    recentIds.value = []
-    saveIds(RECENT_KEY, [])
-  }
-
-  const favoriteCameraList = computed<Camera[]>(() => {
-    return favorites.value
-      .map((id) => CAMERAS.find((c) => c.id === id))
-      .filter((c): c is Camera => c !== undefined)
-  })
-
-  const recentCameraList = computed<Camera[]>(() => {
-    return recentIds.value
-      .map((id) => CAMERAS.find((c) => c.id === id))
-      .filter((c): c is Camera => c !== undefined)
-  })
-
-  const hasPreferences = computed(() => {
-    return favorites.value.length > 0 || recentIds.value.length > 0
-  })
+  const favoriteCameraList = computed(() => camerasFor(favorites.value))
+  const recentCameraList = computed(() => camerasFor(recentIds.value))
+  const hasPreferences = computed(() => favorites.value.length > 0 || recentIds.value.length > 0)
 
   return {
-    favorites,
-    recentCameras: recentIds,
     isFavorite,
     toggleFavorite,
     addRecent,
-    clearRecent,
     favoriteCameraList,
     recentCameraList,
     hasPreferences,

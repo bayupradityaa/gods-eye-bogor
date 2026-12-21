@@ -13,17 +13,16 @@ import {
   ChevronRight,
 } from '@lucide/vue'
 import type { Camera } from '@/types/camera'
-import { formatCoords, formatId, locationOf, CATEGORY_LABEL } from '@/lib/utils'
+import { cameraName, formatCoords, formatId, locationOf, CATEGORY_LABEL } from '@/lib/utils'
 import { useHls } from '@/composables/useHls'
 import { useCameraPreferences } from '@/composables/useCameraPreferences'
-import { lockScroll, unlockScroll } from '@/composables/useSmoothScroll'
+import { lockScroll, unlockScroll } from '@/lib/scroll'
 import StatusPill from '@/components/ui/StatusPill.vue'
 import WeatherReadout from '@/components/weather/WeatherReadout.vue'
 
 const props = defineProps<{
   camera: Camera | null
   open: boolean
-  /** Cameras adjacent in the current result list, for prev/next navigation. */
   previous?: Camera | null
   next?: Camera | null
 }>()
@@ -51,13 +50,14 @@ const {
   onError,
 } = useHls({ timeoutMs: 14000 })
 
+const name = computed(() => (props.camera ? cameraName(props.camera.name) : ''))
 const coords = computed(() => (props.camera ? formatCoords(props.camera) : null))
 const location = computed(() => (props.camera ? locationOf(props.camera) : null))
-
 const unavailable = computed(() => status.value === 'offline' || status.value === 'error')
+const hasWeather = computed(() => Boolean(props.camera?.weatherLocation?.adm4))
 
 let lastFocused: HTMLElement | null = null
-/** Tracks our own hold on the shared lock, so unmounting never unlocks someone else's. */
+/** Tracks our own hold on the shared lock, so unmounting never unlocks another modal's lock. */
 let holdsLock = false
 
 function onKeydown(e: KeyboardEvent) {
@@ -79,7 +79,7 @@ function onKeydown(e: KeyboardEvent) {
     return
   }
 
-  // Focus trap — the viewer is a modal, so tab must not escape it.
+  // Focus trap: the viewer is a modal, so Tab must not escape it.
   if (e.key === 'Tab' && dialogRef.value) {
     const focusables = dialogRef.value.querySelectorAll<HTMLElement>(
       'button:not([disabled]), [href], video, [tabindex]:not([tabindex="-1"])',
@@ -116,12 +116,10 @@ watch(
       lastFocused = null
     }
   },
+  { immediate: true },
 )
 
-/**
- * Switching camera while the viewer is already open used to leave the old
- * stream attached — the watcher only fired on `open`.
- */
+/** Switching camera while the viewer is already open loads the new stream. */
 watch(
   () => props.camera?.id,
   (id) => {
@@ -130,7 +128,6 @@ watch(
   },
 )
 
-/** Releases only the hold this component took. */
 function releaseLock() {
   if (!holdsLock) return
   holdsLock = false
@@ -156,83 +153,59 @@ function toggleFullscreen() {
     <Transition name="viewer">
       <div
         v-if="open && camera"
-        class="fixed inset-0 z-[1000] flex items-center justify-center p-0 sm:p-6"
+        class="fixed inset-0 z-[1000] flex items-center justify-center p-2 sm:p-6"
         role="dialog"
         aria-modal="true"
         :aria-labelledby="titleId"
       >
-        <div
-          class="absolute inset-0"
-          :style="{ background: 'rgba(5,7,10,0.82)', backdropFilter: 'blur(6px)' }"
-          @click="emit('close')"
-        />
+        <div class="absolute inset-0 bg-black/75 backdrop-blur-sm" @click="emit('close')" />
 
         <div
           ref="dialogRef"
           tabindex="-1"
-          class="relative w-full h-full sm:h-auto sm:max-w-6xl flex flex-col overflow-hidden sm:rounded-xl border-0 sm:border outline-none"
-          :style="{
-            background: 'var(--surface)',
-            borderColor: 'var(--border)',
-            maxHeight: '100dvh',
-          }"
+          class="relative flex max-h-[calc(100dvh-1rem)] w-full flex-col overflow-hidden rounded-xl border border-border bg-surface outline-none sm:max-w-5xl"
         >
           <!-- Header -->
-          <header
-            class="flex items-start justify-between gap-4 px-4 sm:px-6 py-4 border-b shrink-0"
-            :style="{ borderColor: 'var(--border)' }"
-          >
+          <header class="flex shrink-0 items-start justify-between gap-4 border-b border-border px-4 py-3.5 sm:px-5">
             <div class="min-w-0">
-              <div class="flex items-center gap-3 flex-wrap">
-                <h2
-                  :id="titleId"
-                  class="text-lg sm:text-2xl font-semibold tracking-tight truncate"
-                  :style="{ color: 'var(--text)' }"
-                >
-                  {{ camera.name }}
+              <div class="flex flex-wrap items-center gap-2.5">
+                <h2 :id="titleId" class="truncate text-lg font-semibold tracking-tight sm:text-xl">
+                  {{ name }}
                 </h2>
-                <StatusPill :status="status" size="sm" />
+                <StatusPill :status="status" />
               </div>
-              <p
-                class="mt-1.5 font-mono text-2xs uppercase tracking-widest"
-                :style="{ color: 'var(--text-muted)' }"
-              >
+              <p class="mt-1 truncate text-sm text-text-muted">
                 {{ formatId(camera.id) }} · {{ CATEGORY_LABEL[camera.category]
                 }}<template v-if="location"> · {{ location }}</template>
               </p>
             </div>
 
-            <div class="flex items-center gap-1.5 shrink-0">
+            <div class="flex shrink-0 items-center gap-1">
               <button
                 type="button"
                 class="icon-btn"
-                :aria-label="
-                  isFavorite(camera.id) ? 'Hapus dari favorit' : 'Simpan ke favorit'
-                "
+                :class="isFavorite(camera.id) && 'text-favorite'"
+                :aria-label="isFavorite(camera.id) ? 'Hapus dari favorit' : 'Simpan ke favorit'"
                 :aria-pressed="isFavorite(camera.id)"
-                :style="{ color: isFavorite(camera.id) ? 'var(--accent)' : undefined }"
                 @click="toggleFavorite(camera.id)"
               >
                 <Star
-                  :size="17"
-                  :stroke-width="isFavorite(camera.id) ? 2.4 : 1.8"
+                  :size="18"
+                  :stroke-width="isFavorite(camera.id) ? 2.2 : 1.8"
                   :fill="isFavorite(camera.id) ? 'currentColor' : 'none'"
                 />
               </button>
               <button type="button" class="icon-btn" aria-label="Tutup" @click="emit('close')">
-                <X :size="18" />
+                <X :size="19" />
               </button>
             </div>
           </header>
 
           <!-- Screen -->
-          <div
-            class="relative flex-1 min-h-0 grid place-items-center"
-            :style="{ background: 'var(--frame)' }"
-          >
+          <div class="relative grid shrink-0 place-items-center bg-frame">
             <video
               ref="videoRef"
-              class="w-full h-full max-h-[62dvh] object-contain"
+              class="aspect-video max-h-[62dvh] w-full object-contain"
               playsinline
               :muted="isMuted"
               @playing="onPlaying"
@@ -243,41 +216,30 @@ function toggleFullscreen() {
 
             <div
               v-if="status === 'connecting'"
-              class="absolute inset-0 grid place-items-center"
-              :style="{ background: 'var(--frame-overlay)' }"
+              class="absolute inset-0 grid place-items-center bg-overlay text-sm text-white/90"
             >
-              <p class="font-mono text-2xs uppercase tracking-widest" :style="{ color: 'var(--status-connecting)' }">
-                Menghubungkan…
-              </p>
+              Menghubungkan…
             </div>
 
             <div
               v-else-if="unavailable"
-              class="absolute inset-0 grid place-items-center px-6 text-center"
-              :style="{ background: 'var(--frame-overlay)' }"
+              class="absolute inset-0 grid place-items-center bg-overlay px-6 text-center"
             >
               <div>
-                <p class="text-base font-semibold" style="color: #fff">
-                  Kamera tidak tersedia
-                </p>
-                <p class="mt-1.5 text-xs" :style="{ color: 'rgba(255,255,255,0.6)' }">
+                <p class="text-base font-medium text-white">Kamera tidak tersedia</p>
+                <p class="mt-1 text-sm text-white/70">
                   {{
                     status === 'error'
-                      ? 'Feed bermasalah saat diputar.'
+                      ? 'Terjadi gangguan saat memutar feed ini.'
                       : 'Kamera ini tidak mengirim gambar saat ini.'
                   }}
                 </p>
                 <button
                   type="button"
-                  class="mt-5 inline-flex items-center gap-2 h-10 px-4 rounded-md border text-xs font-semibold uppercase tracking-wider"
-                  :style="{
-                    borderColor: 'rgba(255,255,255,0.2)',
-                    color: '#fff',
-                    background: 'rgba(255,255,255,0.06)',
-                  }"
+                  class="btn btn-secondary mt-5 border-white/20 bg-white/10 text-white hover:border-white/40 hover:bg-white/15"
                   @click="reload"
                 >
-                  <RotateCw :size="13" />
+                  <RotateCw :size="14" aria-hidden="true" />
                   Coba lagi
                 </button>
               </div>
@@ -286,21 +248,20 @@ function toggleFullscreen() {
 
           <!-- Weather, only where BMKG data exists for this camera -->
           <div
-            class="px-4 sm:px-6 py-2.5 border-t shrink-0"
-            :style="{ borderColor: 'var(--border)', background: 'var(--surface-muted)' }"
+            v-if="hasWeather"
+            class="shrink-0 border-t border-border bg-surface-muted px-4 py-2.5 sm:px-5"
           >
             <WeatherReadout :camera="camera" />
           </div>
 
           <!-- Toolbar -->
           <footer
-            class="flex items-center justify-between gap-4 px-4 sm:px-6 py-3 border-t shrink-0"
-            :style="{ borderColor: 'var(--border)' }"
+            class="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-2.5 sm:px-5"
           >
             <div class="flex items-center gap-1.5">
               <button
                 type="button"
-                class="icon-btn icon-btn--boxed"
+                class="icon-btn icon-btn-bordered"
                 :aria-label="isPlaying ? 'Jeda' : 'Putar'"
                 @click="togglePlay"
               >
@@ -309,7 +270,7 @@ function toggleFullscreen() {
               </button>
               <button
                 type="button"
-                class="icon-btn icon-btn--boxed"
+                class="icon-btn icon-btn-bordered"
                 :aria-label="isMuted ? 'Nyalakan suara' : 'Bisukan'"
                 @click="toggleMute"
               >
@@ -318,7 +279,7 @@ function toggleFullscreen() {
               </button>
               <button
                 type="button"
-                class="icon-btn icon-btn--boxed"
+                class="icon-btn icon-btn-bordered"
                 aria-label="Muat ulang feed"
                 @click="reload"
               >
@@ -326,7 +287,7 @@ function toggleFullscreen() {
               </button>
               <button
                 type="button"
-                class="icon-btn icon-btn--boxed"
+                class="icon-btn icon-btn-bordered"
                 aria-label="Layar penuh"
                 @click="toggleFullscreen"
               >
@@ -334,29 +295,28 @@ function toggleFullscreen() {
               </button>
             </div>
 
-            <!-- Real coordinates only, when the record has them -->
-            <p class="hidden md:block font-mono text-2xs tabular-nums" :style="{ color: 'var(--text-muted)' }">
+            <p class="hidden text-xs tabular-nums text-text-muted md:block">
               {{ coords ?? 'Koordinat tidak tersedia' }}
             </p>
 
             <div class="flex items-center gap-1.5">
               <button
                 type="button"
-                class="icon-btn icon-btn--boxed"
+                class="icon-btn icon-btn-bordered"
                 aria-label="Kamera sebelumnya"
                 :disabled="!previous"
                 @click="emit('step', -1)"
               >
-                <ChevronLeft :size="16" />
+                <ChevronLeft :size="17" />
               </button>
               <button
                 type="button"
-                class="icon-btn icon-btn--boxed"
+                class="icon-btn icon-btn-bordered"
                 aria-label="Kamera berikutnya"
                 :disabled="!next"
                 @click="emit('step', 1)"
               >
-                <ChevronRight :size="16" />
+                <ChevronRight :size="17" />
               </button>
             </div>
           </footer>
@@ -369,51 +329,10 @@ function toggleFullscreen() {
 <style scoped>
 .viewer-enter-active,
 .viewer-leave-active {
-  transition: opacity 250ms var(--ease-out);
+  transition: opacity 200ms ease;
 }
 .viewer-enter-from,
 .viewer-leave-to {
   opacity: 0;
-}
-
-.icon-btn {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: var(--radius-md);
-  border: none;
-  background: transparent;
-  color: var(--text-secondary);
-  cursor: pointer;
-  transition:
-    background-color 180ms var(--ease-out),
-    color 180ms var(--ease-out);
-}
-.icon-btn:hover {
-  background: var(--surface-muted);
-  color: var(--text);
-}
-.icon-btn--boxed {
-  border: 1px solid var(--border);
-}
-.icon-btn:disabled {
-  opacity: 0.35;
-}
-
-/* On phones the controls sit in a row of their own and can be a little
-   tighter without falling under a comfortable touch target. */
-@media (min-width: 640px) {
-  .icon-btn {
-    width: 40px;
-    height: 40px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .viewer-enter-active,
-  .viewer-leave-active {
-    transition: none;
-  }
 }
 </style>

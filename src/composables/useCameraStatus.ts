@@ -17,11 +17,11 @@ const REFRESH_AFTER_MS = 5 * 60 * 1000
 /**
  * Availability is measured, never asserted.
  *
- * The Diskominfo restreamer serves a still frame next to every HLS playlist.
- * A 200 means it is producing video right now; a 404 means it is not. There is
- * no status field in the data model and no health endpoint, so this probe is
- * the only honest source of truth available — and where it has no answer, the
- * UI says "unknown" rather than guessing.
+ * Kota Bogor: the Diskominfo restreamer serves a still frame next to every
+ * HLS playlist — HEAD 200 means it is producing video right now.
+ * Kabupaten Bogor: the Dishub ITS server publishes only the HLS playlist, so
+ * those cameras are probed from it (GET must return a 200 mpegurl playlist).
+ * Where there is no answer yet the UI says "Belum diperiksa", never "aktif".
  */
 const results = ref<Record<number, ProbeResult>>({})
 const probing = ref(false)
@@ -32,6 +32,21 @@ async function probeOne(camera: Camera): Promise<ProbeResult> {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS)
   try {
+    if (camera.probeStream) {
+      const res = await fetch(camera.stream, {
+        method: 'GET',
+        signal: controller.signal,
+        cache: 'no-store',
+      })
+      void res.body?.cancel()
+      const isPlaylist = (res.headers.get('content-type') ?? '').includes('mpegurl')
+      return {
+        status: res.ok && isPlaylist ? 'online' : 'offline',
+        frameAt: null,
+        checkedAt: Date.now(),
+      }
+    }
+
     const res = await fetch(snapshotUrl(camera), {
       method: 'HEAD',
       signal: controller.signal,
@@ -45,8 +60,8 @@ async function probeOne(camera: Camera): Promise<ProbeResult> {
       checkedAt: Date.now(),
     }
   } catch {
-    // Aborted or network-level failure. We cannot reach it, which for this
-    // deployment means the camera is not serving — but classify honestly.
+    // Aborted or network-level failure: the feed did not answer, which for
+    // this deployment means it is not serving right now.
     return { status: 'offline', frameAt: null, checkedAt: Date.now() }
   } finally {
     clearTimeout(timer)

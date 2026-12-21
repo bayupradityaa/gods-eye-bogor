@@ -1,176 +1,115 @@
 <script setup lang="ts">
 import { useCameraStatus } from '@/composables/useCameraStatus'
-import { useCameras } from '@/composables/useCameras'
 
 const { onlineCount, totalCount, checkedCount } = useCameraStatus()
-const { mappedCount } = useCameras()
-
 const year = new Date().getFullYear()
+
+const NAV_LINKS = [
+  { href: '#cameras', label: 'Kamera publik' },
+  { href: '#map', label: 'Peta sebaran' },
+  { href: '#watchlist', label: 'Kamera tersimpan' },
+  { href: '#tentang', label: 'Tentang data' },
+] as const
+
+const SOURCES = [
+  {
+    href: 'https://diskominfo.kotabogor.go.id/',
+    label: 'Diskominfo Kota Bogor',
+    note: 'Siaran kamera CCTV Kota Bogor',
+  },
+  {
+    href: 'https://itscctv-dishub.bogorkab.go.id/',
+    label: 'Dishub Kabupaten Bogor',
+    note: 'Siaran kamera CCTV (ITS/ATCS)',
+  },
+  { href: 'https://www.bmkg.go.id/', label: 'BMKG', note: 'Prakiraan cuaca' },
+  {
+    href: 'https://www.esri.com/',
+    label: 'Esri & OpenStreetMap',
+    note: 'Ubin peta',
+  },
+] as const
 </script>
 
 <template>
-  <footer class="border-t" :style="{ borderColor: 'var(--border)', background: 'var(--bg-secondary)' }">
-    <div class="layout-container py-14 sm:py-16">
-      <div class="grid gap-12 lg:grid-cols-[1.4fr_1fr_1fr]">
-        <!-- Identity -->
-        <div>
-          <p class="text-lg font-extrabold tracking-tight uppercase">
-            Pantauan <span :style="{ color: 'var(--text-secondary)' }">Bogor</span><span
-              :style="{ color: 'var(--accent-text)' }"
-              >.</span
-            >
-          </p>
-          <p
-            class="mt-2 text-2xl sm:text-3xl font-semibold tracking-tight"
-            :style="{ color: 'var(--text)' }"
-          >
-            Bogor Berlari.
-          </p>
-          <p
-            class="mt-4 max-w-sm text-sm leading-relaxed"
-            :style="{ color: 'var(--text-secondary)' }"
-          >
-            Jendela digital menuju Kota Bogor. Platform pemantauan kamera publik yang
-            menggabungkan {{ totalCount }} titik CCTV Kota Bogor dengan peta interaktif
-            dan prakiraan cuaca BMKG.
-          </p>
+  <footer class="footer-stage border-t border-border">
+    <div class="container-page pb-14 pt-16 sm:pt-20">
+      <div class="reveal">
+        <p
+          class="max-w-3xl font-display text-[2.4rem] leading-[0.98] tracking-tight text-text sm:text-[3.6rem]"
+        >
+          Kota ini bergerak tiap menit.<br />
+          <span class="italic text-accent-text">Kamera publiknya ada di sini.</span>
+        </p>
+        <p class="mt-5 max-w-lg text-sm leading-relaxed text-text-secondary sm:text-[15px]">
+          Pantauan Bogor menampilkan ulang siaran Diskominfo Kota Bogor dan Dinas Perhubungan
+          Kabupaten Bogor. Tidak ada rekaman, tidak ada isi siaran yang diubah.
+        </p>
+      </div>
 
-          <!-- Measured status, not a slogan -->
-          <dl class="mt-7 flex flex-wrap gap-x-8 gap-y-3 font-mono text-2xs uppercase tracking-widest">
-            <div>
-              <dt :style="{ color: 'var(--text-muted)' }">Titik kamera</dt>
-              <dd class="mt-1 tabular-nums" :style="{ color: 'var(--text)' }">
-                {{ totalCount }}
-              </dd>
-            </div>
-            <div>
-              <dt :style="{ color: 'var(--text-muted)' }">Terpetakan</dt>
-              <dd class="mt-1 tabular-nums" :style="{ color: 'var(--text)' }">
-                {{ mappedCount }}
-              </dd>
-            </div>
-            <div>
-              <dt :style="{ color: 'var(--text-muted)' }">Feed aktif</dt>
-              <dd
-                class="mt-1 tabular-nums"
-                :style="{ color: checkedCount ? 'var(--status-online)' : 'var(--text-muted)' }"
-              >
-                {{ checkedCount ? `${onlineCount}/${totalCount}` : '—' }}
-              </dd>
-            </div>
-          </dl>
+      <div class="mt-14 grid gap-10 border-t border-border pt-10 lg:grid-cols-[1.4fr_1fr_1fr]">
+        <div>
+          <p class="flex items-center gap-2.5 text-[15px] font-bold tracking-tight">
+            <img
+              src="/icon.svg"
+              alt=""
+              width="24"
+              height="24"
+              loading="lazy"
+              class="size-6 rounded"
+            />
+            <span>Pantauan Bogor<span class="text-accent-text">.</span></span>
+          </p>
+          <p class="mt-3 max-w-sm text-sm leading-relaxed text-text-secondary">
+            Kamera jalan, simpang, dan taman dari Kota dan Kabupaten Bogor dalam satu halaman.
+          </p>
+          <p
+            v-if="checkedCount > 0"
+            class="mt-4 inline-flex flex-wrap items-center gap-2 text-sm text-text-secondary"
+          >
+            <span class="live-dot size-2 rounded-full bg-online" aria-hidden="true" />
+            <span>
+              <span class="font-semibold tabular-nums text-text">
+                {{ onlineCount }} dari {{ totalCount }}
+              </span>
+              kamera sedang mengirim gambar.
+            </span>
+          </p>
         </div>
 
-        <!-- Navigation -->
         <nav aria-label="Navigasi footer">
-          <h2 class="eyebrow">Platform</h2>
-          <ul class="mt-5 space-y-3 text-sm">
-            <li>
-              <a class="footer-link" href="#cameras">Kamera publik</a>
-            </li>
-            <li>
-              <a class="footer-link" href="#map">Peta interaktif</a>
-            </li>
-            <li>
-              <a class="footer-link" href="#watchlist">Pantauan saya</a>
-            </li>
-            <li>
-              <a class="footer-link" href="#tentang">Tentang &amp; sumber data</a>
+          <h2 class="text-sm font-semibold">Jelajahi</h2>
+          <ul class="mt-4 space-y-2.5 text-sm">
+            <li v-for="link in NAV_LINKS" :key="link.href">
+              <a :href="link.href" class="text-text-secondary transition-colors hover:text-text">
+                {{ link.label }}
+              </a>
             </li>
           </ul>
         </nav>
 
-        <!-- Sources -->
         <div>
-          <h2 class="eyebrow">Sumber data</h2>
-          <ul class="mt-5 space-y-4 text-sm">
-            <li>
+          <h2 class="text-sm font-semibold">Sumber data</h2>
+          <ul class="mt-4 space-y-3 text-sm">
+            <li v-for="source in SOURCES" :key="source.href">
               <a
-                class="footer-link inline-flex items-center gap-3"
-                href="https://diskominfo.kotabogor.go.id/"
+                :href="source.href"
                 target="_blank"
                 rel="noopener noreferrer"
+                class="block text-text-secondary transition-colors hover:text-text"
               >
-                <span
-                  class="flex items-center justify-center w-9 h-9 rounded-md"
-                  :style="{ background: 'var(--surface)', border: '1px solid var(--border)' }"
-                >
-                  <img src="/diskominfo.png" alt="" class="h-5 object-contain" />
-                </span>
-                <span>
-                  Diskominfo Kota Bogor
-                  <span class="block text-2xs" :style="{ color: 'var(--text-muted)' }">
-                    Video CCTV
-                  </span>
-                </span>
+                <span class="block font-medium text-text">{{ source.label }}</span>
+                <span class="text-xs text-text-muted">{{ source.note }}</span>
               </a>
-            </li>
-            <li>
-              <a
-                class="footer-link inline-flex items-center gap-3"
-                href="https://www.bmkg.go.id/"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <span
-                  class="flex items-center justify-center w-9 h-9 rounded-md"
-                  :style="{ background: 'var(--surface)', border: '1px solid var(--border)' }"
-                >
-                  <img src="/bmkg.png" alt="" class="h-5 object-contain" />
-                </span>
-                <span>
-                  BMKG
-                  <span class="block text-2xs" :style="{ color: 'var(--text-muted)' }">
-                    Prakiraan cuaca
-                  </span>
-                </span>
-              </a>
-            </li>
-            <li>
-              <span class="inline-flex items-center gap-3" :style="{ color: 'var(--text-secondary)' }">
-                <span
-                  class="flex items-center justify-center w-9 h-9 rounded-md"
-                  :style="{ background: 'var(--surface)', border: '1px solid var(--border)' }"
-                >
-                  <img src="/jasamarga.png" alt="" class="h-5 object-contain" />
-                </span>
-                <span>
-                  Jasa Marga
-                  <span class="block text-2xs" :style="{ color: 'var(--text-muted)' }">
-                    Rencana integrasi
-                  </span>
-                </span>
-              </span>
             </li>
           </ul>
         </div>
       </div>
 
-      <div
-        class="mt-12 pt-6 border-t flex flex-col sm:flex-row gap-3 items-start sm:items-center justify-between"
-        :style="{ borderColor: 'var(--border)' }"
-      >
-        <p class="font-mono text-2xs uppercase tracking-widest" :style="{ color: 'var(--text-muted)' }">
-          © {{ year }} Pantauan Bogor — proyek publik independen
-        </p>
-        <p class="text-2xs" :style="{ color: 'var(--text-muted)' }">
-          Dibuat oleh
-          <span :style="{ color: 'var(--text-secondary)', fontWeight: 600 }">Bayu Praditya</span>
-        </p>
+      <div class="mt-12 flex flex-col gap-1 border-t border-border pt-5 text-xs text-text-muted sm:flex-row sm:items-center sm:justify-between">
+        <p>© {{ year }} Pantauan Bogor — proyek publik independen</p>
+        <p>Dibuat oleh <span class="font-medium text-text-secondary">Bayu Praditya</span></p>
       </div>
     </div>
   </footer>
 </template>
-
-<style scoped>
-.footer-link {
-  display: inline-flex;
-  align-items: center;
-  min-height: 32px;
-  color: var(--text-secondary);
-  transition: color 180ms var(--ease-out);
-}
-.footer-link:hover {
-  color: var(--text);
-}
-</style>

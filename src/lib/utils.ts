@@ -1,16 +1,48 @@
-import type { Camera, CameraCategory, CameraStatus } from '@/types/camera'
+import type { Camera, CameraArea, CameraCategory, CameraStatus } from '@/types/camera'
 
 export function formatId(id: number): string {
   return `CAM ${String(id).padStart(3, '0')}`
 }
 
+/** Abbreviations in the source data that should keep their capitals. */
+const NAME_EXCEPTIONS: Record<string, string> = {
+  JL: 'Jl.',
+  MA: 'MA',
+  SMKN: 'SMKN',
+  RSUD: 'RSUD',
+}
+
 /**
- * The restreamer exposes a still frame alongside each HLS playlist at the
- * same /memfs/<uuid> path. This is the only per-camera image the platform
- * has — there is no thumbnail field in the data model — so it doubles as the
- * card preview and as the availability probe.
+ * Source camera names are stored in capitals. Render them as ordinary place
+ * names ("TUGU KUJANG" → "Tugu Kujang") without touching the data file.
+ */
+export function cameraName(name: string): string {
+  return name
+    .split(' ')
+    .map((token) => {
+      const bare = token.replace(/[^A-Za-z]/g, '').toUpperCase()
+      if (NAME_EXCEPTIONS[bare]) return token.replace(/[A-Za-z]+/, NAME_EXCEPTIONS[bare])
+      return token
+        .split('.')
+        .map((part) => {
+          if (!part) return part
+          const lower = part.toLowerCase()
+          if (lower.replace(/[^a-z]/g, '').length <= 1) return part.toUpperCase()
+          return part.replace(/[A-Za-z]+/, (word) => word[0].toUpperCase() + word.slice(1).toLowerCase())
+        })
+        .join('.')
+    })
+    .join(' ')
+}
+
+/**
+ * Still frame for previews. Kota Bogor restreamer exposes one next to each
+ * HLS playlist at the same /memfs/<uuid> path; sources that do not publish
+ * snapshots return an empty string instead of a guessed URL.
  */
 export function snapshotUrl(camera: Camera): string {
+  if (camera.snapshot !== undefined) return camera.snapshot
+  if (camera.probeStream) return ''
   return camera.stream.replace(/\.m3u8($|\?)/, '.jpg$1')
 }
 
@@ -18,15 +50,6 @@ export function hasCoords(camera: Camera): camera is Camera & { latitude: number
   return typeof camera.latitude === 'number' && typeof camera.longitude === 'number'
 }
 
-export interface Coords {
-  lat: number
-  lng: number
-}
-
-/**
- * Coordinates are only shown when the record actually carries them — the
- * previous UI printed one invented string for all 85 cameras.
- */
 export function formatCoords(camera: Camera): string | null {
   if (!hasCoords(camera)) return null
   const lat = `${Math.abs(camera.latitude).toFixed(4)}° ${camera.latitude < 0 ? 'S' : 'N'}`
@@ -34,17 +57,16 @@ export function formatCoords(camera: Camera): string | null {
   return `${lat} ${lng}`
 }
 
-export function locationOf(camera: Camera): string | null {
+export function locationOf(camera: Camera): string {
   const w = camera.weatherLocation
-  if (!w) return null
-  if (w.village && w.district) return `${w.village} · ${w.district}`
-  return w.village || w.district || null
+  if (!w) return camera.area
+  if (w.village && w.district) return `${w.village}, ${w.district}`
+  return w.village || w.district || camera.area
 }
 
-/** Indonesian labels for measured status. */
 export const STATUS_LABEL: Record<CameraStatus, string> = {
-  online: 'Online',
-  offline: 'Offline',
+  online: 'Aktif',
+  offline: 'Tidak aktif',
   connecting: 'Menghubungkan',
   error: 'Gangguan',
   unknown: 'Belum diperiksa',
@@ -60,6 +82,12 @@ export const CATEGORY_LABEL: Record<CameraCategory, string> = {
   Kantor: 'Kantor',
   Lainnya: 'Lainnya',
 }
+
+export const AREAS: { label: string; value: CameraArea | 'all' }[] = [
+  { label: 'Semua', value: 'all' },
+  { label: 'Kota Bogor', value: 'Kota Bogor' },
+  { label: 'Kabupaten Bogor', value: 'Kabupaten Bogor' },
+]
 
 export const CATEGORIES: { label: string; value: CameraCategory | 'all' }[] = [
   { label: 'Semua', value: 'all' },
